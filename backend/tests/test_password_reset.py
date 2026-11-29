@@ -6,6 +6,7 @@ from datetime import timedelta
 import pytest
 from starlette.requests import Request
 
+from app.config import get_settings
 from app.core.network import public_origin
 from tests.conftest import DEMO_PASSWORD, EMAILS, SAAD
 
@@ -47,7 +48,7 @@ def test_the_emailed_link_sets_a_new_password_once(client, outbox):
     mail = outbox[0]
     # Saad's account is in Arabic, so the email is too; the link uses PUBLIC_URL here.
     assert mail["subject"] == "موجود: تعيين كلمة مرور جديدة"
-    assert "http://localhost:8000/reset-password?token=" in mail["body"]
+    assert f"{get_settings().public_url.rstrip('/')}/reset-password?token=" in mail["body"]
     token = token_in(mail)
     assert client.post(RESET, json={"token": token, "new_password": "short"}).status_code == 422
     assert client.post(RESET, json={"token": token, "new_password": "Brand-new-2026"}).status_code == 204
