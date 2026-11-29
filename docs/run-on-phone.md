@@ -176,6 +176,17 @@ The same steps by hand:
 
 Demo accounts (Section 1) share a published password. Through the public link the demo students and professors sign in with it (fictional data). The admin does not while it still has that password (`ADMIN_DEMO_PASSWORD`): give it a private one with `python scripts/set_password.py admin@university.example` (typed hidden; again after every `reset_db.py`), then it signs in through the link too. Until then, sign in as admin on this computer at `http://localhost:8000`. People can also create their own account (sign-up, @upm.edu.sa). Over the link the refresh cookie is `Secure` automatically, and rate limits count each visitor's own address (docs/security.md).
 
+## 3c. A fixed public link (Tailscale Funnel, free)
+
+Same as Section 3b, but the address stays the same every time, for example `https://my-pc.tail1234.ts.net` (owner decision 2026-11-29). It needs a free Tailscale account on this computer only. Visitors need no account and no app, and they don't need to be on the same network. It still works only while this computer, the API and Funnel run.
+
+1. Once: install Tailscale with `winget install --id Tailscale.Tailscale` (Windows) or `brew install tailscale` (macOS), then sign in with `tailscale up` and open the link it prints.
+2. Once: run `tailscale funnel 8000`. The first time, it prints a link to turn on Funnel (and HTTPS) for your account. Open it and allow it.
+3. Once: put the address in `.env` as `PUBLIC_URL=https://<name>.ts.net`, so reset-password emails point at the link, then restart the API.
+4. Every time: `python scripts/public_link.py --tailscale` (it builds, starts the API if needed and runs Funnel), or by hand: start the API, then `tailscale funnel 8000`.
+
+The demo accounts and the admin work as in Section 3b. The API recognises Funnel visitors by the headers Funnel adds (docs/security.md). Opening the link on this computer, or on another device signed in to your Tailscale account, counts as a visitor too, so the admin needs its private password there as well.
+
 ## 3. The app on your phone (Expo Go)
 
 1. Install **Expo Go** from the Play Store or the App Store.

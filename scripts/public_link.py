@@ -4,12 +4,15 @@ Usage:
     python3 scripts/public_link.py            # rebuild the browser version only if the app changed
     python3 scripts/public_link.py --build    # always rebuild it first
     python3 scripts/public_link.py --local    # no public link: this computer and its Wi-Fi only
+    python3 scripts/public_link.py --tailscale    # the fixed Tailscale Funnel link instead
 
-What it does (docs/run-on-phone.md, Section 3b):
+What it does (docs/run-on-phone.md, Sections 3b and 3c):
 1. rebuilds app/dist when any app source file is newer than the last build;
 2. uses the API already running on port 8000, or starts it;
 3. starts a Cloudflare quick tunnel (cloudflared, free, no account) over HTTP/2, because many
-   networks block its default QUIC (UDP), and prints the https://....trycloudflare.com link.
+   networks block its default QUIC (UDP), and prints the https://....trycloudflare.com link;
+   with --tailscale, Tailscale Funnel instead (free account, the same https://....ts.net
+   address every time).
 Ctrl+C stops what this script started. MySQL must already be running.
 """
 
@@ -34,6 +37,7 @@ DIST_INDEX = APP / "dist" / "index.html"
 APP_SOURCES = [APP / "src", APP / "public", APP / "assets", APP / "app.json", APP / "package.json"]
 API = "http://localhost:8000"
 WINDOWS_CLOUDFLARED = Path(r"C:\Program Files (x86)\cloudflared\cloudflared.exe")
+WINDOWS_TAILSCALE = Path(r"C:\Program Files\Tailscale\tailscale.exe")
 TUNNEL_URL = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
 
 
@@ -135,10 +139,30 @@ def run_tunnel() -> subprocess.Popen:
     return tunnel
 
 
+def find_tailscale() -> str:
+    found = shutil.which("tailscale")
+    if found:
+        return found
+    if WINDOWS_TAILSCALE.is_file():
+        return str(WINDOWS_TAILSCALE)
+    sys.exit(
+        "Tailscale was not found. Install it once: winget install --id Tailscale.Tailscale "
+        "(Windows), sign in, then open a new terminal (docs/run-on-phone.md, Section 3c)."
+    )
+
+
+def run_funnel() -> subprocess.Popen:
+    """Tailscale Funnel prints its fixed https://....ts.net address itself and keeps running."""
+    say("Opening the fixed public link (Tailscale Funnel)...")
+    say("Reset-password emails use PUBLIC_URL in .env: set it to the address below once.")
+    return subprocess.Popen([find_tailscale(), "funnel", "8000"])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Start Mawjood with a free public link.")
     parser.add_argument("--build", action="store_true", help="rebuild the browser version first")
     parser.add_argument("--local", action="store_true", help="no public link")
+    parser.add_argument("--tailscale", action="store_true", help="fixed link through Tailscale Funnel")
     args = parser.parse_args()
 
     build_if_needed(args.build)
@@ -157,7 +181,7 @@ def main() -> None:
             if started:
                 started[0].wait()
             return
-        tunnel = run_tunnel()
+        tunnel = run_funnel() if args.tailscale else run_tunnel()
         started.append(tunnel)
         tunnel.wait()
         say("The tunnel stopped; the public link no longer works.")
