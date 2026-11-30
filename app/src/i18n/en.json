@@ -204,7 +204,7 @@
     "title": "Sign in",
     "subtitle": "Use your university email. Your account decides whether you see the student or professor screens.",
     "email": "University email",
-    "email_helper": "Students: your university number, then @{{domain}}. Professors: your university email.",
+    "email_helper": "Students: your university number, then @{{domain}}.",
     "password": "Password",
     "show_password": "Show password",
     "hide_password": "Hide password",
