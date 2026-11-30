@@ -27,6 +27,17 @@ async function choose(field: string, option: string) {
   await fireEvent.press(screen.getByRole('radio', { name: option }));
 }
 
+/**
+ * Picks a date on the calendar, which opens on today's month and shows one month at a time:
+ * near the end of a month the date is on the next page.
+ */
+async function pickDate(date: string) {
+  if (date.slice(0, 7) !== todayKey(new Date()).slice(0, 7)) {
+    await fireEvent.press(screen.getByRole('button', { name: 'Next month' }));
+  }
+  await fireEvent.press(screen.getByRole('radio', { name: dateText(date, i18n.t.bind(i18n)) }));
+}
+
 it('says how each kind of closed range reads', async () => {
   await renderWithProviders(<></>);
   const t = i18n.t.bind(i18n);
@@ -211,7 +222,7 @@ it('saves closed hours on one date, picked on the calendar', async () => {
   await choose('Repeats', 'On one date only');
   // Today is picked first; the next day is one tap on the calendar.
   const tomorrow = addDays(todayKey(new Date()), 1);
-  await fireEvent.press(screen.getByRole('radio', { name: dateText(tomorrow, i18n.t.bind(i18n)) }));
+  await pickDate(tomorrow);
   await fireEvent.press(screen.getByText('Save closed hours'));
   await waitFor(() =>
     expect(mockApi).toHaveBeenCalledWith('/me/chat-closed-hours', 'POST', {
@@ -234,7 +245,7 @@ it('repeats every week until a last date, and asks for that date first', async (
   await fireEvent.press(screen.getByText('Save booking time'));
   expect(await screen.findByText('Choose the last date.')).toBeTruthy();
   const last = addDays(todayKey(new Date()), 3);
-  await fireEvent.press(screen.getByRole('radio', { name: dateText(last, i18n.t.bind(i18n)) }));
+  await pickDate(last);
   await fireEvent.press(screen.getByText('Save booking time'));
   await waitFor(() =>
     expect(mockApi).toHaveBeenCalledWith('/me/booking-periods', 'POST', {
