@@ -92,7 +92,8 @@ describe('sign-in screen', () => {
 
 /** M3 usability study, findings F1 and F2: which email to use, and why sign-in failed. */
 describe('sign-in email help (M3 F1, F2)', () => {
-  const HINT = 'Students: your university number, then @upm.edu.sa.';
+  const HINT =
+    'Students: your university number, then @upm.edu.sa. Professors: your university email.';
   const DOMAIN_ERROR = 'Use your university email, ending in @upm.edu.sa.';
   const STUDENT_HINT =
     'Students use their university number as the email, for example #######@upm.edu.sa.';
@@ -105,7 +106,9 @@ describe('sign-in email help (M3 F1, F2)', () => {
 
   it('shows the hint in Arabic with the address kept left to right', async () => {
     await renderWithProviders(<SignInScreen />, 'ar');
-    expect(screen.getByText('الطلاب: رقمك الجامعي ثم ⁦@upm.edu.sa⁩.')).toBeTruthy();
+    expect(
+      screen.getByText('الطلاب: رقمك الجامعي ثم ⁦@upm.edu.sa⁩. أعضاء هيئة التدريس: بريدك الجامعي.'),
+    ).toBeTruthy();
   });
 
   it('stops a personal address under the field without calling the server', async () => {
