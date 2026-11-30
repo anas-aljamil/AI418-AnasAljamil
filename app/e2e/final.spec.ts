@@ -12,10 +12,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { openTab } from './nav';
 
 import { painted } from './paint';
+import { signInAs } from './session';
 
 const SHOTS = path.resolve(__dirname, '../../docs/screenshots/final');
 const DEMO_NOW = new Date('2026-10-05T07:00:00Z');
-const PASSWORD = 'Mawjood-Demo-2026';
 const WIDTH = 320;
 
 const ROLES = {
@@ -93,11 +93,7 @@ async function signIn(
   textSize: 'medium' | 'big' = 'medium',
 ) {
   await open(page, language, theme, textSize);
-  await page.goto('/sign-in');
-  await page.getByLabel(language === 'ar' ? 'البريد الجامعي' : 'University email').fill(email);
-  await page.getByLabel(language === 'ar' ? 'كلمة المرور' : 'Password').fill(PASSWORD);
-  await page.getByRole('button', { name: language === 'ar' ? 'تسجيل الدخول' : 'Sign in' }).click();
-  await expect(page).not.toHaveURL(/sign-in/);
+  await signInAs(page, email);
 }
 
 for (const [language, theme] of [

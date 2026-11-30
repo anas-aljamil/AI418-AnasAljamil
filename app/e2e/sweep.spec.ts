@@ -7,6 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { openTab } from './nav';
+import { signInAs } from './session';
 
 const DEMO_NOW = new Date('2026-10-05T07:00:00Z');
 
@@ -52,15 +53,10 @@ async function signIn(page: Page, email: string, language: 'ar' | 'en') {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.clock.install({ time: DEMO_NOW });
   await page.addInitScript((lng) => localStorage.setItem('mawjood.language', lng), language);
-  await page.goto('/sign-in');
-  await page.getByLabel(language === 'ar' ? 'البريد الجامعي' : 'University email').fill(email);
-  await page
-    .getByLabel(language === 'ar' ? 'كلمة المرور' : 'Password', { exact: true })
-    .fill('Mawjood-Demo-2026');
-  await page
-    .getByRole('button', { name: language === 'ar' ? 'تسجيل الدخول' : 'Sign in', exact: true })
-    .click();
-  await expect(page).not.toHaveURL(/sign-in/);
+  await signInAs(page, email);
+  // Watched from here: the session opens from the cookie, as after a reload, and the first
+  // calls may answer 401 until the app's refresh lands and retries them (api/client.ts).
+  await page.waitForLoadState('networkidle');
 }
 
 async function visitTabs(page: Page, tabs: readonly string[]) {
@@ -72,8 +68,8 @@ async function visitTabs(page: Page, tabs: readonly string[]) {
 
 for (const language of ['en', 'ar'] as const) {
   test(`student screens open cleanly (${language})`, async ({ page }) => {
-    const problems = watch(page);
     await signIn(page, ACCOUNTS.student, language);
+    const problems = watch(page);
     await visitTabs(page, TABS.student[language]);
     // A professor's profile, the booking sheet, notifications and a conversation.
     await openTab(page, TABS.student[language][0]);
@@ -112,8 +108,8 @@ for (const language of ['en', 'ar'] as const) {
   });
 
   test(`professor screens open cleanly (${language})`, async ({ page }) => {
-    const problems = watch(page);
     await signIn(page, ACCOUNTS.professor, language);
+    const problems = watch(page);
     await visitTabs(page, TABS.professor[language]);
     await openTab(page, TABS.professor[language][0]);
     await page
@@ -125,8 +121,8 @@ for (const language of ['en', 'ar'] as const) {
   });
 
   test(`admin screens open cleanly (${language})`, async ({ page }) => {
-    const problems = watch(page);
     await signIn(page, ACCOUNTS.admin, language);
+    const problems = watch(page);
     await visitTabs(page, TABS.admin[language]);
     // Every form opens (Campus, Professors, Students), and a professor's quick view.
     for (const tab of TABS.admin[language].slice(1, 4)) {

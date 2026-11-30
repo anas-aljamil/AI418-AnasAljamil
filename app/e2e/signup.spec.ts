@@ -7,6 +7,7 @@ import path from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import { painted } from './paint';
+import { signInAs } from './session';
 
 import { PYTHON } from './python';
 
@@ -130,7 +131,7 @@ test('a professor asks for an account; it works once the admin activates it', as
 
   // The admin sees the request on the overview and activates it in one tap.
   const admin = await fresh(browser);
-  await signIn(admin, 'admin@university.example', 'Mawjood-Demo-2026');
+  await signInAs(admin, 'admin@university.example'); // seed domain: through the API
   // Next to the seed's switched-off student.
   await expect(admin.getByText('Waiting for activation (2)', { exact: true })).toBeVisible();
   await admin.getByRole('button', { name: 'Activate Mansour Al-Faraj', exact: true }).click();
