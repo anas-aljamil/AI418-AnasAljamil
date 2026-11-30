@@ -11,10 +11,10 @@ import { openTab } from './nav';
 import { painted } from './paint';
 
 import { PYTHON } from './python';
+import { signInAs } from './session';
 
 const SHOTS = path.resolve(__dirname, '../../docs/screenshots/p4');
 const DEMO_NOW = new Date('2026-10-05T07:00:00Z');
-const PASSWORD = 'Mawjood-Demo-2026';
 const POLL_MS = 20_000;
 
 /** One value from MySQL, through the project's own client wrapper (scripts/mysql_cli.py). */
@@ -35,12 +35,7 @@ async function open(browser: Browser, email: string, language: 'ar' | 'en' = 'en
   const page = await context.newPage();
   await page.clock.install({ time: DEMO_NOW });
   await page.addInitScript((lng) => localStorage.setItem('mawjood.language', lng), language);
-  await page.goto('/sign-in');
-  const ar = language === 'ar';
-  await page.getByLabel(ar ? 'البريد الجامعي' : 'University email').fill(email);
-  await page.getByLabel(ar ? 'كلمة المرور' : 'Password').fill(PASSWORD);
-  await page.getByRole('button', { name: ar ? 'تسجيل الدخول' : 'Sign in' }).click();
-  await expect(page).not.toHaveURL(/sign-in/);
+  await signInAs(page, email);
   return page;
 }
 

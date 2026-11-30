@@ -7,11 +7,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { painted } from './paint';
+import { newUniversityStudent, signInAs } from './session';
 import path from 'node:path';
 
 const SHOTS = path.resolve(__dirname, '../../docs/screenshots/p3c');
 const DEMO_NOW = new Date('2026-10-05T07:00:00Z');
-const PASSWORD = 'Mawjood-Demo-2026';
 const SAAD = 's.almutairi@university.example';
 
 const strings = {
@@ -37,7 +37,12 @@ async function start(page: Page, theme: 'light' | 'dark' = 'light') {
   await page.addInitScript((th) => localStorage.setItem('mawjood.theme', th), theme);
 }
 
-async function signIn(page: Page, language: 'ar' | 'en', email = SAAD, password = PASSWORD) {
+/**
+ * Types an address and password on the Sign in screen. Since the M3 fix F1/F2 only
+ * @upm.edu.sa addresses reach the server, so typed sign-ins use a student made through sign-up
+ * (e2e/session.ts); seed accounts such as Saad sign in with signInAs.
+ */
+async function signIn(page: Page, language: 'ar' | 'en', email: string, password: string) {
   const s = strings[language];
   await page.getByLabel(s.email).fill(email);
   await page.getByLabel(s.password).fill(password);
@@ -81,7 +86,7 @@ for (const [language, theme] of [
       language === 'ar' ? 'rtl' : 'ltr',
     );
     await shoot(page, `${language}-${theme}-2-sign-in`);
-    await signIn(page, language);
+    await signInAs(page, SAAD);
 
     await expect(page).toHaveURL(/\/home$/);
     await expect(page.getByRole('heading', { name: s.greeting })).toBeVisible();
@@ -93,8 +98,7 @@ for (const [language, theme] of [
 test('"Is Dr. X in?" is answered within 3 s of opening the app, with no taps', async ({ page }) => {
   await start(page);
   await page.addInitScript(() => localStorage.setItem('mawjood.language', 'en'));
-  await page.goto('/sign-in');
-  await signIn(page, 'en');
+  await signInAs(page, SAAD);
   await expect(page).toHaveURL(/\/home$/);
 
   // Open the app again as a returning student: the saved session goes straight to Home.
@@ -128,8 +132,7 @@ test('"Is Dr. X in?" is answered within 3 s of opening the app, with no taps', a
 test('signing out returns to sign-in and stays signed out after a reload', async ({ page }) => {
   await start(page);
   await page.addInitScript(() => localStorage.setItem('mawjood.language', 'en'));
-  await page.goto('/sign-in');
-  await signIn(page, 'en');
+  await signInAs(page, SAAD);
   await expect(page).toHaveURL(/\/home$/);
   await page.getByRole('tab', { name: 'Profile' }).click();
   await shoot(page, 'en-light-5-profile');
@@ -139,25 +142,58 @@ test('signing out returns to sign-in and stays signed out after a reload', async
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 
-test('a wrong password says what happened', async ({ page }) => {
+test('a wrong password says what happened, and how a student email is made', async ({
+  page,
+  request,
+}) => {
+  const student = await newUniversityStudent(request);
   await start(page);
   await page.addInitScript(() => localStorage.setItem('mawjood.language', 'en'));
   await page.goto('/sign-in');
-  await signIn(page, 'en', 'l.alshehri@university.example', 'not-the-password');
+  await signIn(page, 'en', student.email, 'not-the-password');
   await expect(page.getByText('The email or password is incorrect.')).toBeVisible();
+  await expect(
+    page.getByText(
+      'Students use their university number as the email, for example #######@upm.edu.sa.',
+    ),
+  ).toBeVisible();
   await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+test('an address outside the university domain is stopped before the server (M3 F1)', async ({
+  page,
+}) => {
+  await start(page);
+  await page.addInitScript(() => localStorage.setItem('mawjood.language', 'en'));
+  await page.goto('/sign-in');
+  await expect(
+    page.getByText(
+      'Students: your university number, then @upm.edu.sa. Professors: your university email.',
+    ),
+  ).toBeVisible();
+  let logins = 0;
+  page.on('request', (r) => r.url().endsWith('/auth/login') && logins++);
+  await signIn(page, 'en', '4412345@gmail.com', 'Some-Password-1');
+  await expect(
+    page.getByText('Use your university email, ending in @upm.edu.sa.').first(),
+  ).toBeVisible();
+  await expect(page.getByLabel(strings.en.email)).toHaveValue('4412345@gmail.com');
+  expect(logins).toBe(0);
 });
 
 test('a professor account lands on their status screen', async ({ page }) => {
   await start(page);
   await page.addInitScript(() => localStorage.setItem('mawjood.language', 'ar'));
-  await page.goto('/sign-in');
-  await signIn(page, 'ar', 'n.alharbi@university.example');
+  await signInAs(page, 'n.alharbi@university.example');
   await expect(page).toHaveURL(/\/staff\/status$/);
   await expect(page.getByRole('heading', { name: 'حالتي' })).toBeVisible();
 });
 
-test('a link opened while signed out leads to sign-in and then to its screen', async ({ page }) => {
+test('a link opened while signed out leads to sign-in and then to its screen', async ({
+  page,
+  request,
+}) => {
+  const student = await newUniversityStudent(request);
   await start(page);
   await page.addInitScript(() => localStorage.setItem('mawjood.language', 'en'));
   // These three screens sit outside the role tabs; they used to be blank pages here.
@@ -168,7 +204,7 @@ test('a link opened while signed out leads to sign-in and then to its screen', a
     );
   }
   await expect(page).toHaveTitle('Sign in | Mawjood');
-  await signIn(page, 'en');
+  await signIn(page, 'en', student.email, student.password);
   await expect(page).toHaveURL(/\/professors\/2$/);
   await expect(page.getByRole('heading', { name: 'Prof. Khalid Al-Otaibi' })).toBeVisible();
   // Each screen names the browser tab.
@@ -177,11 +213,12 @@ test('a link opened while signed out leads to sign-in and then to its screen', a
   await expect(page).toHaveTitle(/^(\(\d\) )?Search \| Mawjood$/);
 });
 
-test('sign-in does not follow a link to another site', async ({ page }) => {
+test('sign-in does not follow a link to another site', async ({ page, request }) => {
+  const student = await newUniversityStudent(request);
   await start(page);
   await page.addInitScript(() => localStorage.setItem('mawjood.language', 'en'));
   await page.goto('/sign-in?next=' + encodeURIComponent('//example.com/home'));
-  await signIn(page, 'en');
+  await signIn(page, 'en', student.email, student.password);
   await expect(page).toHaveURL(/\/home$/);
 });
 

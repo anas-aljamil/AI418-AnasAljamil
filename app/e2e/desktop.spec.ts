@@ -9,10 +9,10 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import { navTab } from './nav';
+import { signInAs } from './session';
 
 const SHOTS = path.resolve(__dirname, '../../docs/screenshots/desktop');
 const DEMO_NOW = new Date('2026-10-05T07:00:00Z');
-const PASSWORD = 'Mawjood-Demo-2026';
 
 const ROLES = {
   student: {
@@ -78,11 +78,7 @@ async function signIn(
     },
     [language, theme],
   );
-  await page.goto('/sign-in');
-  await page.getByLabel(language === 'ar' ? 'البريد الجامعي' : 'University email').fill(email);
-  await page.getByLabel(language === 'ar' ? 'كلمة المرور' : 'Password').fill(PASSWORD);
-  await page.getByRole('button', { name: language === 'ar' ? 'تسجيل الدخول' : 'Sign in' }).click();
-  await expect(page).not.toHaveURL(/sign-in/);
+  await signInAs(page, email);
 }
 
 /** Screenshot once the screen has drawn (a frame after the last request settles). */

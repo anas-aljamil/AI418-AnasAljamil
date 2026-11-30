@@ -11,6 +11,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import { PYTHON } from './python';
+import { loginStatus, signInAs } from './session';
 
 const DEMO_NOW = new Date('2026-10-05T07:00:00Z');
 
@@ -21,11 +22,7 @@ async function open(page: Page, width = 360) {
 }
 
 async function signIn(page: Page, email: string) {
-  await page.goto('/sign-in');
-  await page.getByLabel('University email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill('Mawjood-Demo-2026');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page).not.toHaveURL(/sign-in/);
+  await signInAs(page, email);
 }
 
 const reseed = () =>
@@ -202,11 +199,10 @@ test('a student changes their password, and only the new one signs in', async ({
 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
-  await page.getByLabel('University email').fill('s.almutairi@university.example');
-  await page.getByLabel('Password', { exact: true }).fill('Mawjood-Demo-2026');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByText('The email or password is incorrect.')).toBeVisible();
-  await page.getByLabel('Password', { exact: true }).fill('New-pass-2026');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  // The old password is refused and the new one works. Through the API: Sign in stops the
+  // seed's university.example addresses before asking the server (e2e/session.ts).
+  const saad = 's.almutairi@university.example';
+  expect(await loginStatus(page.request, saad, 'Mawjood-Demo-2026')).toBe(401);
+  await signInAs(page, saad, { password: 'New-pass-2026' });
   await expect(page).toHaveURL(/\/home$/);
 });
