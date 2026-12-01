@@ -16,7 +16,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import Mic from 'lucide-react-native/icons/mic';
 
-import { useOpenConversation, useProfessorSearch } from '@/api/queries';
+import { useOpenConversation, usePinToggle, useProfessorSearch } from '@/api/queries';
 import type { ProfessorSummary } from '@/api/types';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
@@ -34,6 +34,7 @@ import { useSettings } from '@/settings/SettingsProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space, type Language } from '@/theme/tokens';
 import { parseAlternatives, type VoiceIntent } from './commands';
+import { voiceNextMove } from './nextMove';
 import { speak, useSpeech, useSpeechSupported } from './useSpeech';
 
 interface VoiceAssistantProps {
@@ -107,6 +108,7 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
   const now = useNow();
   const toast = useToast();
   const openChat = useOpenConversation();
+  const pinToggle = usePinToggle();
   // Every professor (the Search tab's list), to match names against.
   const directory = useProfessorSearch({ query: '' }, language, true);
   const [picked, setPicked] = useState<ProfessorSummary | null>(null);
@@ -124,6 +126,14 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
   const intent: VoiceIntent = result && result.kind !== 'not_understood' ? result.intent : 'status';
   const answer = professor ? statusSentence(professor.status, now, language, t) : null;
   const name = professor ? professorName(professor, language, t) : '';
+  // For "Is … in?" only: book or pin her as the main button, "Open profile" second (M3 fix F3).
+  // While a pin is saving, the list already shows her pinned: keep the Pin button until it ends.
+  const move =
+    professor && intent === 'status'
+      ? pinToggle.isPending
+        ? 'pin'
+        : voiceNextMove(professor, assist.tips)
+      : 'open';
 
   // A new attempt forgets the professor chosen from the last one (the panel opens with none).
   const listen = (language?: Language) => {
@@ -153,6 +163,29 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
       },
     );
   };
+  const book = (target: ProfessorSummary) => {
+    recordHabit('book');
+    leave(() =>
+      router.push({
+        pathname: '/professors/[id]',
+        params: { id: String(target.professor_id), book: '1' },
+      }),
+    );
+  };
+  const openProfile = (target: ProfessorSummary) =>
+    leave(() => router.push(`/professors/${target.professor_id}`));
+  // Pinned professors stand in Home's corridor, so the student sees when she comes back.
+  const pin = (target: ProfessorSummary, targetName: string) =>
+    pinToggle.mutate(
+      { professor: target, pin: true },
+      {
+        onSuccess: () => {
+          toast(t('home.pinned', { name: targetName }));
+          onClose();
+        },
+        onError: () => toast(t('home.pin_failed')),
+      },
+    );
 
   const languageChips = (
     <View style={styles.row}>
@@ -223,32 +256,36 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
             </Text>
           </View>
         </View>
+        {move !== 'open' ? (
+          <Text variant="caption" color="muted">
+            {t('voice.next_step')}
+          </Text>
+        ) : null}
         <View style={styles.row}>
           {intent === 'book' ? (
-            <Button
-              label={t('voice.book', { name })}
-              onPress={() => {
-                recordHabit('book');
-                leave(() =>
-                  router.push({
-                    pathname: '/professors/[id]',
-                    params: { id: String(professor.professor_id), book: '1' },
-                  }),
-                );
-              }}
-            />
+            <Button label={t('voice.book', { name })} onPress={() => book(professor)} />
           ) : intent === 'message' ? (
             <Button
               label={t('voice.message', { name })}
               disabled={openChat.isPending}
               onPress={() => message(professor)}
             />
-          ) : (
+          ) : move === 'book' ? (
+            <Button label={t('voice.book', { name })} onPress={() => book(professor)} />
+          ) : move === 'pin' ? (
             <Button
-              label={t('voice.open_profile')}
-              onPress={() => leave(() => router.push(`/professors/${professor.professor_id}`))}
+              label={t('home.pin', { name })}
+              disabled={pinToggle.isPending}
+              onPress={() => pin(professor, name)}
             />
-          )}
+          ) : null}
+          {intent === 'status' ? (
+            <Button
+              variant={move === 'open' ? 'primary' : 'secondary'}
+              label={t('voice.open_profile')}
+              onPress={() => openProfile(professor)}
+            />
+          ) : null}
           <Button variant="quiet" label={t('voice.not_this')} onPress={() => listen()} />
         </View>
       </>

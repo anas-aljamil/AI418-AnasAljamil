@@ -26,7 +26,7 @@ After two or more Book or Message taps on profiles, the student's more frequent 
 
 ## Layer 2 commands (`commands.ts`)
 
-- Status (the default): "Is Dr. Noura in?", "هل د. نورة موجودة؟". The answer is shown with the door, the status sentence and the office, read aloud, and offers "Open profile".
+- Status (the default): "Is Dr. Noura in?", "هل د. نورة موجودة؟". The answer is shown with the door, the status sentence and the office, read aloud, and offers the next step (M3 fix F3, features/voice/nextMove.ts): "Book with …" when the professor is in the office, "Pin …" when not and not yet pinned, each with "Open profile" as a second button; otherwise (already pinned, or Next-step tips off) "Open profile".
 - Book: "book", "appointment", "احجز", "موعد". Offers "Book with …", which opens the profile with the booking sheet up.
 - Message: "message", "text", "راسل", "رسالة". Offers "Message …", which opens the conversation.
 
@@ -34,5 +34,5 @@ The listening language follows the app and can be switched in the sheet. The mic
 
 ## Checks
 
-- Jest: `features/voice/commands.test.ts` (Arabic and English, spelling tolerance, intents, a tie, no match, alternatives) and `features/adaptive/nextStep.test.ts` (every kind, habits, unsure keeps Message first, impossible moves left out).
+- Jest: `features/voice/commands.test.ts` (Arabic and English, spelling tolerance, intents, a tie, no match, alternatives), `features/voice/nextMove.test.ts` (the four next-step rules) and `features/adaptive/nextStep.test.ts` (every kind, habits, unsure keeps Message first, impossible moves left out).
 - By hand, on the public link in Chrome: allow the microphone, say "هل د. نورة موجودة؟", and check the answer, the read-aloud and "Not this professor". Deny the microphone and check the message. Open a professor whose office hours are on but who has not set a status, and check "Not sure" with Message first. Turn both layers off in Profile and check that they disappear.
