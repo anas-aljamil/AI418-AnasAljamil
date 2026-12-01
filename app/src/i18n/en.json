@@ -987,6 +987,7 @@
     "not_understood": "I heard “{{text}}”, but it doesn't match a professor's name.",
     "try_again": "Try again",
     "type_instead": "Type instead",
+    "next_step": "What next?",
     "not_this": "Not this professor",
     "open_profile": "Open profile",
     "book": "Book with {{name}}",
