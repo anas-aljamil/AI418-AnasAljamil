@@ -2,8 +2,9 @@
  * The lite build (owner request 2026-12-04): the same app with only its main features, built
  * with EXPO_PUBLIC_LITE=1 (npm run export:lite, into app/dist-lite). It keeps sign-in, the
  * professor's status, search and profiles, booking, appointments, requests, the schedule, help
- * and the admin area; it leaves out chat, notifications, sign-up and the forgotten-password
- * link. The API and the database are the same; the lite build only stops showing those parts.
+ * and the admin area; it leaves out chat, notifications, sign-up, the forgotten-password link,
+ * the voice assistant and the next-step tips. The API and the database are the same; the lite
+ * build only stops showing those parts.
  */
 
 /** True for the value the lite build sets. */

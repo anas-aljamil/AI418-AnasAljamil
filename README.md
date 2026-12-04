@@ -81,7 +81,7 @@ The app finds the backend on the same computer by itself (details and fixes for 
   - Students start at once.
   - A professor's account waits until an admin sets it active.
 
-**Lite version (main features only):** `npm run export:lite` builds a smaller website into `app/dist-lite` with search, professor profiles, booking, appointments, requests, the schedule and the admin area, and without chat, notifications, sign-up or the forgotten-password link. `python scripts/public_link.py --lite` serves it (same API and database).
+**Lite version (main features only):** `npm run export:lite` builds a smaller website into `app/dist-lite` with search, professor profiles, booking, appointments, requests, the schedule and the admin area, and without chat, notifications, sign-up, the forgotten-password link, voice commands or next-step tips. `python scripts/public_link.py --lite` serves it (same API and database).
 
 Checks:
 ```bash

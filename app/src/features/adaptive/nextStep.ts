@@ -15,7 +15,7 @@
  * Actions are Book and Message, in the order that fits; once the student has made two or more
  * moves, the one they make more often goes first, except when the tip is unsure (then the safe
  * move, a message, stays first). Book is left out without booking times, Message while the
- * professor's message hours are closed, and always without chat (the lite build).
+ * professor's message hours are closed.
  */
 import type { ProfessorDetail } from '@/api/types';
 import type { Habits } from './habits';
@@ -79,12 +79,7 @@ export function nextOfficeHours(
   return null;
 }
 
-export function nextStep(
-  professor: ProfessorDetail,
-  now: Date,
-  habits: Habits,
-  chat: boolean = true,
-): NextStep {
+export function nextStep(professor: ProfessorDetail, now: Date, habits: Habits): NextStep {
   const { status } = professor;
   const until = status.until && new Date(status.until) > now ? riyadhClock(status.until) : null;
   const byProfessor = status.source === 'override';
@@ -140,11 +135,9 @@ export function nextStep(
     }
   }
 
-  if (!chat) order = order.filter((action) => action !== 'message');
-
   // The student's own habit, once there is one, decides which move comes first.
   const total = habits.book + habits.message;
-  if (chat && confidence !== 'unsure' && total >= 2 && habits.book !== habits.message) {
+  if (confidence !== 'unsure' && total >= 2 && habits.book !== habits.message) {
     const usual: StepAction = habits.message > habits.book ? 'message' : 'book';
     order = [usual, ...order.filter((action) => action !== usual)];
     reasons.push(usual === 'message' ? 'habit_message' : 'habit_book');
@@ -154,7 +147,7 @@ export function nextStep(
   const closed =
     !!professor.messages_closed_until && new Date(professor.messages_closed_until) > now;
   if (!bookable) reasons.push('no_booking_times');
-  if (chat && closed) reasons.push('messages_closed');
+  if (closed) reasons.push('messages_closed');
   const actions = order.filter((action) => (action === 'book' ? bookable : !closed));
 
   return { kind, confidence, time, date, actions, reasons };

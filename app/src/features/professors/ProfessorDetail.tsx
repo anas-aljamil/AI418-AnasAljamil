@@ -254,7 +254,8 @@ export function ProfessorDetail({
             <>
               {inline && actions ? <View style={styles.actionRow}>{actions}</View> : null}
 
-              {isStudent && assist.tips ? (
+              {/* Next-step tips (M3); not in the lite build. */}
+              {isStudent && assist.tips && !LITE ? (
                 <NextStepCard
                   professor={data}
                   now={now}

@@ -17,7 +17,6 @@ import { describeStatus } from '@/components/StatusLabel';
 import { Card, Pill } from '@/components/Surfaces';
 import { Text } from '@/components/Text';
 import { dateText } from '@/lib/dates';
-import { LITE, liteKey } from '@/lib/edition';
 import { clockText } from '@/lib/format';
 import { professorShortName } from '@/lib/names';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -51,7 +50,7 @@ export function NextStepCard({
   const [gone, setGone] = useState(hidden.has(professor.professor_id));
   if (gone) return null;
 
-  const step = nextStep(professor, now, habits, !LITE);
+  const step = nextStep(professor, now, habits);
   const name = professorShortName(professor, language, t);
   const time = step.time ? clockText(step.time, t) : '';
   const updated = describeStatus(
@@ -148,19 +147,19 @@ function headlineOf(
     case 'go':
       return time ? t('tips.go_until', { name, time }) : t('tips.go', { name });
     case 'check_first':
-      return t(liteKey('tips.check_first'), { name });
+      return t('tips.check_first', { name });
     case 'wait':
       return time
         ? t('tips.wait', { status: t(`status.${status}`), time })
         : t('tips.wait_now', { status: t(`status.${status}`) });
     case 'back_later':
-      return t(liteKey('tips.back_later'), { name, time });
+      return t('tips.back_later', { name, time });
     case 'next_hours':
       return step.date
         ? t('tips.next_day', { date: dateText(step.date, t), time })
         : t('tips.next_today', { time });
     case 'no_hours':
-      return t(liteKey('tips.no_hours'), { name });
+      return t('tips.no_hours', { name });
   }
 }
 

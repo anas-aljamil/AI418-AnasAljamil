@@ -164,8 +164,11 @@ export default function HomeScreen() {
       <View style={[styles.bandInner, desktop ? null : column]}>
         <AppBar onBand>
           <View style={styles.barEnd}>
-            {/* Ask by voice (M3 conversational layer); hidden where the browser cannot listen. */}
-            <VoiceAssistant onBand onTypeInstead={() => searchRef.current?.focus()} />
+            {/* Ask by voice (M3 conversational layer); hidden where the browser cannot listen,
+                and in the lite build. */}
+            {LITE ? null : (
+              <VoiceAssistant onBand onTypeInstead={() => searchRef.current?.focus()} />
+            )}
             {LITE ? null : <NotificationBell onBand />}
           </View>
         </AppBar>
