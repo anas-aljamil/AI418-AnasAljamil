@@ -1,7 +1,4 @@
-/**
- * Professor tabs (DESIGN.md Section 6): Status, Requests, Schedule, Messages and Account.
- * The lite build has no Messages tab.
- */
+/** Professor tabs (DESIGN.md Section 6): Status, Requests, Schedule, Messages and Account. */
 import { Redirect, Tabs, usePathname, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import CalendarClock from 'lucide-react-native/icons/calendar-clock';
@@ -14,14 +11,13 @@ import { useAuth } from '@/auth/AuthProvider';
 import { signInHref } from '@/lib/nav';
 import { messagesBadge, tabIcon, useTabOptions } from '@/components/tabs';
 import { useUnread } from '@/api/queries';
-import { LITE } from '@/lib/edition';
 
 export default function ProfessorTabs() {
   const { t } = useTranslation();
   const { state } = useAuth();
   const pathname = usePathname();
   const options = useTabOptions();
-  const unread = useUnread(state.status === 'signedIn' && !LITE);
+  const unread = useUnread(state.status === 'signedIn');
   // Not signed in: to sign-in, and back here afterwards. Another role: to its own home.
   if (state.status !== 'signedIn') return <Redirect href={signInHref(pathname) as Href} />;
   if (state.user.role !== 'professor') return <Redirect href="/" />;
@@ -46,8 +42,6 @@ export default function ProfessorTabs() {
           title: t('tabs.messages'),
           tabBarIcon: tabIcon(MessageCircle),
           ...messagesBadge(unread.data?.messages, t),
-          // Left out of the lite build: no tab, and the screen itself is not found.
-          ...(LITE ? { href: null } : null),
         }}
       />
       <Tabs.Screen

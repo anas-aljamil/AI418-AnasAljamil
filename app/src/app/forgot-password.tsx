@@ -18,10 +18,8 @@ import { AuthFrame } from '@/features/auth/AuthFrame';
 import { errorKey } from '@/lib/errors';
 import { patterns } from '@/lib/validation';
 import { space } from '@/theme/tokens';
-import NotFoundScreen from '@/app/+not-found';
-import { LITE } from '@/lib/edition';
 
-function ForgotPasswordScreen() {
+export default function ForgotPasswordScreen() {
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -86,9 +84,6 @@ function ForgotPasswordScreen() {
     </AuthFrame>
   );
 }
-
-// Left out of the lite build (lib/edition.ts): the address is not found there.
-export default LITE ? NotFoundScreen : ForgotPasswordScreen;
 
 const styles = StyleSheet.create({
   form: { gap: space.md },

@@ -2,7 +2,6 @@
  * Small rules about addresses: where a signed-out visitor is sent and brought back to, and
  * what the browser tab is called on each screen.
  */
-import { LITE } from './edition';
 
 // A sign-out or an expired session in this visit: the next sign-in opens the role's home,
 // not the screen that was left.
@@ -61,19 +60,14 @@ const TITLES: [RegExp, string][] = [
   [/^\/styleguide$/, 'styleguide.title'],
 ];
 
-// Screens the lite build leaves out (lib/edition.ts); they show the not-found page there.
-const LEFT_OUT_OF_LITE =
-  /^\/((staff\/)?messages|conversations\/\d+|notifications|forgot-password|reset-password)$/;
-
 /**
  * The i18n key of a screen's name for the browser tab; null for the start route (which only
  * redirects) and for My status, which writes the live status there itself; the not-found
- * title for an address the app does not have, or that the lite build leaves out.
+ * title for an address the app does not have.
  */
-export function pageTitleKey(pathname: string, lite: boolean = LITE): string | null {
+export function pageTitleKey(pathname: string): string | null {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/' || path === '/staff/status') return null;
-  if (lite && LEFT_OUT_OF_LITE.test(path)) return 'not_found.title';
   return TITLES.find(([pattern]) => pattern.test(path))?.[1] ?? 'not_found.title';
 }
 

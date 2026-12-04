@@ -5,25 +5,23 @@ Usage:
     python3 scripts/public_link.py --build    # always rebuild it first
     python3 scripts/public_link.py --local    # no public link: this computer and its Wi-Fi only
     python3 scripts/public_link.py --tailscale    # the fixed Tailscale Funnel link instead
-    python3 scripts/public_link.py --lite     # the lite version (main features only, app/dist-lite)
-                                              # with its own database, mawjood_lite
-    python3 scripts/public_link.py --port 8001    # another port, e.g. the lite version beside the
-                                                  # full one (websites/README.md)
+    python3 scripts/public_link.py --port 8002    # another port
     python3 scripts/public_link.py --db NAME  # the API uses database NAME instead of DB_NAME
-    python3 scripts/public_link.py --lite --port 8001 --tailscale    # lite's fixed link, :8443
+
+Mawjood Lite (main features only) is a separate project with its own start files, port 8001
+and database: websites/lite/README.md.
 
 What it does (docs/run-on-phone.md, Sections 3b and 3c):
-1. rebuilds app/dist (with --lite: app/dist-lite, npm run export:lite) when any app source file
-   is newer than the last build;
-2. uses the API already running on port 8000 (or --port), or starts it (with --lite or --db it
-   must start it, so that it serves app/dist-lite (WEB_DIR) and uses that database (DB_NAME));
-   a database named with --db, or the lite one, is created from db/schema.sql and db/seed.sql
-   on its first start and never changed by this script after that;
+1. rebuilds app/dist when any app source file is newer than the last build;
+2. uses the API already running on port 8000 (or --port), or starts it (with --db it must
+   start it, so that it uses that database (DB_NAME)); a database named with --db is created
+   from db/schema.sql and db/seed.sql on its first start and never changed by this script
+   after that;
 3. starts a Cloudflare quick tunnel (cloudflared, free, no account) over HTTP/2, because many
    networks block its default QUIC (UDP), and prints the https://....trycloudflare.com link;
    with --tailscale, Tailscale Funnel instead (free account, the same https://....ts.net
-   address every time; the lite version at https://....ts.net:8443, --https-port, so both
-   websites can have their fixed link at once).
+   address every time; --https-port 8443 or 10000 gives a second website its own fixed link
+   on the same address, as Mawjood Lite does).
 Ctrl+C stops what this script started. MySQL must already be running.
 """
 
@@ -45,13 +43,8 @@ from mysql_cli import MySQLError, check_identifier, load_config, run
 
 ROOT = Path(__file__).resolve().parents[1]
 APP, BACKEND = ROOT / "app", ROOT / "backend"
-# The full build and the lite build (app/src/lib/edition.ts): folder and npm script.
-BUILDS = {False: ("dist", "export:web"), True: ("dist-lite", "export:lite")}
-# The lite website keeps its own data (owner request 2026-12-04), apart from DB_NAME's.
-LITE_DATABASE = "mawjood_lite"
-# Tailscale Funnel publishes only these ports; the lite website takes the second one.
+# Tailscale Funnel publishes only these ports; Mawjood Lite (websites/lite) takes 8443.
 FUNNEL_PORTS = (443, 8443, 10000)
-LITE_FUNNEL_PORT = 8443
 # Everything the browser build is made from; a newer file means the build is out of date.
 APP_SOURCES = [APP / "src", APP / "public", APP / "assets", APP / "app.json", APP / "package.json"]
 WINDOWS_CLOUDFLARED = Path(r"C:\Program Files (x86)\cloudflared\cloudflared.exe")
@@ -73,17 +66,16 @@ def newest_source_time() -> float:
     return max(times)
 
 
-def build_if_needed(force: bool, lite: bool) -> None:
-    folder, script = BUILDS[lite]
-    index = APP / folder / "index.html"
+def build_if_needed(force: bool) -> None:
+    index = APP / "dist" / "index.html"
     if not force and index.is_file() and index.stat().st_mtime >= newest_source_time():
-        say(f"Browser version is up to date (app/{folder}).")
+        say("Browser version is up to date (app/dist).")
         return
     npm = shutil.which("npm")
     if npm is None:
         sys.exit("npm was not found. Install Node.js 22 LTS (docs/run-on-phone.md, Section 3).")
-    say(f"Building the browser version (npm run {script}); this can take several minutes...")
-    subprocess.run([npm, "run", script], cwd=APP, check=True)
+    say("Building the browser version (npm run export:web); this can take several minutes...")
+    subprocess.run([npm, "run", "export:web"], cwd=APP, check=True)
 
 
 def local_url(port: int) -> str:
@@ -118,13 +110,13 @@ def ensure_database(name: str) -> None:
     subprocess.run([sys.executable, str(ROOT / "scripts" / "reset_db.py"), "--db", name], check=True)
 
 
-def start_api(lite: bool, port: int, database: str | None) -> subprocess.Popen:
+def start_api(port: int, database: str | None) -> subprocess.Popen:
     scripts = BACKEND / ".venv" / ("Scripts" if os.name == "nt" else "bin")
     python = scripts / ("python.exe" if os.name == "nt" else "python")
     if not (scripts / ("uvicorn.exe" if os.name == "nt" else "uvicorn")).is_file():
         sys.exit("The backend is not installed. Run the Backend dev command in CLAUDE.md, Section 12.")
     say(f"Starting the API on port {port}...")
-    env = {**os.environ, "WEB_DIR": str(APP / BUILDS[lite][0])}
+    env = dict(os.environ)
     if database:
         env["DB_NAME"] = database
     # Through the environment's Python, not uvicorn.exe: Windows Application Control can block
@@ -199,7 +191,7 @@ def run_funnel(port: int, https_port: int) -> subprocess.Popen:
     """Tailscale Funnel prints its fixed https://....ts.net address itself and keeps running.
 
     Each public port (443, 8443 or 10000, the ones Funnel allows) holds one website, so the
-    full and the lite website can both have a fixed link on the same address.
+    full website (443) and Mawjood Lite (8443) can both have a fixed link on the same address.
     """
     say(f"Opening the fixed public link (Tailscale Funnel, public port {https_port})...")
     if https_port == 443:
@@ -213,31 +205,31 @@ def main() -> None:
     parser.add_argument("--build", action="store_true", help="rebuild the browser version first")
     parser.add_argument("--local", action="store_true", help="no public link")
     parser.add_argument("--tailscale", action="store_true", help="fixed link through Tailscale Funnel")
-    parser.add_argument("--lite", action="store_true", help="the lite version: main features only")
     parser.add_argument("--port", type=int, default=8000, help="the API's port (default 8000)")
-    parser.add_argument("--db", help=f"database name (default: DB_NAME; with --lite {LITE_DATABASE})")
+    parser.add_argument("--db", help="database name (default: DB_NAME in .env)")
     parser.add_argument(
         "--https-port",
         type=int,
         choices=FUNNEL_PORTS,
-        help="the public port with --tailscale (default 443; with --lite 8443)",
+        default=443,
+        help="the public port with --tailscale (default 443)",
     )
     args = parser.parse_args()
     port = args.port
-    database = args.db or (LITE_DATABASE if args.lite else None)
+    database = args.db
 
-    build_if_needed(args.build, args.lite)
+    build_if_needed(args.build)
     started: list[subprocess.Popen] = []
     try:
         health = api_health(port)
         if health is None:
             if database:
                 ensure_database(database)
-            started.append(start_api(args.lite, port, database))
+            started.append(start_api(port, database))
             health = api_health(port)
         elif database:
             # A running API serves the build and the database it was started with.
-            sys.exit(f"An API already runs on port {port}. Stop it first; --lite and --db start their own.")
+            sys.exit(f"An API already runs on port {port}. Stop it first; --db starts its own.")
         else:
             say(f"Using the API already running on port {port}.")
         if health != "ok":
@@ -250,8 +242,7 @@ def main() -> None:
             if started:
                 started[0].wait()
             return
-        https_port = args.https_port or (LITE_FUNNEL_PORT if args.lite else 443)
-        tunnel = run_funnel(port, https_port) if args.tailscale else run_tunnel(port)
+        tunnel = run_funnel(port, args.https_port) if args.tailscale else run_tunnel(port)
         started.append(tunnel)
         tunnel.wait()
         say("The tunnel stopped; the public link no longer works.")

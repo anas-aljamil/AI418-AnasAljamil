@@ -43,7 +43,6 @@ import { BookingSheet } from '@/features/booking/BookingSheet';
 import { SectionError } from '@/features/home/HomeParts';
 import { usePinWithToast } from '@/features/professors/usePinWithToast';
 import { WeekRibbons } from '@/features/professors/WeekRibbons';
-import { LITE } from '@/lib/edition';
 import { errorKey } from '@/lib/errors';
 import { dateText, shortDateText, weekdayOf } from '@/lib/dates';
 import { clockText, laterText } from '@/lib/format';
@@ -134,9 +133,8 @@ export function ProfessorDetail({
         ).updated
       : null;
   const name = data ? professorName(data, language, t) : '';
-  // The lite build has no chat, so no message hours to mention.
   const closedUntil =
-    !LITE && data?.messages_closed_until && new Date(data.messages_closed_until) > now
+    data?.messages_closed_until && new Date(data.messages_closed_until) > now
       ? new Date(data.messages_closed_until)
       : null;
   const bookable = !!data && data.booking_periods.length > 0;
@@ -152,15 +150,13 @@ export function ProfessorDetail({
             block={!inline}
           />
         </View>
-        {LITE ? null : (
-          <Button
-            variant="secondary"
-            label={t('chat.message')}
-            accessibilityLabel={t('chat.message_label', { name })}
-            disabled={openChat.isPending}
-            onPress={message}
-          />
-        )}
+        <Button
+          variant="secondary"
+          label={t('chat.message')}
+          accessibilityLabel={t('chat.message_label', { name })}
+          disabled={openChat.isPending}
+          onPress={message}
+        />
         <IconButton
           label={t(data.is_pinned ? 'home.unpin' : 'home.pin', { name })}
           selected={!!data.is_pinned}
@@ -254,8 +250,7 @@ export function ProfessorDetail({
             <>
               {inline && actions ? <View style={styles.actionRow}>{actions}</View> : null}
 
-              {/* Next-step tips (M3); not in the lite build. */}
-              {isStudent && assist.tips && !LITE ? (
+              {isStudent && assist.tips ? (
                 <NextStepCard
                   professor={data}
                   now={now}
