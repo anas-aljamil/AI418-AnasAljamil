@@ -89,6 +89,20 @@ it('refreshes once on 401, stores the new refresh token and retries', async () =
   expect(SecureStore.setItemAsync).toHaveBeenLastCalledWith('mawjood.refresh', 'refresh-2');
 });
 
+it('makes a request wait while a saved session is being restored', async () => {
+  // App start: a refresh token from an earlier visit, no access token yet.
+  await SecureStore.setItemAsync('mawjood.refresh', 'refresh-1');
+  fetchMock
+    .mockReturnValueOnce(reply(200, tokens(2)))
+    .mockReturnValueOnce(reply(200, { items: ['ok'] }));
+  const restoring = refreshSession();
+  await expect(api('/me/pins')).resolves.toEqual({ items: ['ok'] });
+  await restoring;
+  expect(fetchMock).toHaveBeenCalledTimes(2); // the refresh, then the request: no 401 first
+  expect(String(fetchMock.mock.calls[0]?.[0])).toMatch(/\/auth\/refresh$/);
+  expect(sentAuth(1).Authorization).toBe('Bearer access-2');
+});
+
 it('shares one refresh between requests that fail at the same time', async () => {
   fetchMock.mockReturnValueOnce(reply(200, tokens(1)));
   await signInRequest('s@u.example', 'secret');
