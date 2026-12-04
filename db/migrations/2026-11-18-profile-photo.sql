@@ -1,8 +1,7 @@
 -- =============================================================================
--- Migration 2026-11-18 (owner request S5b, edit profile): an optional profile
--- photo on every account. Run after 2026-11-16-contact-and-decline.sql, once, in
--- the mawjood database: mysql -u root -p mawjood < this file. Existing data is
--- kept; every account starts without a photo.
+-- Migration 2026-11-18: An optional profile photo on every account.
+-- Keeps existing data. Run once, in order (CLAUDE.md Section 12):
+--     mysql -u root -p mawjood < db/migrations/2026-11-18-profile-photo.sql
 -- =============================================================================
 
 ALTER TABLE users

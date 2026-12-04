@@ -1,9 +1,7 @@
 -- =============================================================================
--- Migration 2026-11-18 (owner request S5c, approved appointments): an optional
--- reason when a professor cancels, and another time a professor can suggest,
--- which the student accepts or turns down. Run after
--- 2026-11-18-profile-photo.sql, once, in the mawjood database:
--- mysql -u root -p mawjood < this file. Existing data is kept.
+-- Migration 2026-11-18: A cancel reason and a suggested new time on appointments.
+-- Keeps existing data. Run once, in order (CLAUDE.md Section 12):
+--     mysql -u root -p mawjood < db/migrations/2026-11-18-cancel-reason-and-proposals.sql
 -- =============================================================================
 
 ALTER TABLE appointments

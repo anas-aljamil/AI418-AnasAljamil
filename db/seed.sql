@@ -1,37 +1,23 @@
 -- =============================================================================
--- Mawjood: seed data (MySQL 8.0; fictional, any resemblance to real people is
--- coincidental). Run inside the mawjood database after db/schema.sql.
--- Explicit ids keep foreign keys readable; AUTO_INCREMENT continues after them.
---
--- Demo login for every account: password  Mawjood-Demo-2026
--- (argon2id hashes below; demo-only credentials, never reuse elsewhere).
---
--- Timeline: the seed is anchored on the week of Sunday 2026-10-04.
---   * Past activity: previous week (Sun 2026-09-27 .. Thu 2026-10-01).
---   * Upcoming appointments: next week (Sun 2026-10-11 .. Thu 2026-10-15).
---   scripts/reset_db.py --rebase shifts every timestamp by whole weeks so the
---   anchor week becomes the current week (weekdays and times are preserved).
--- All *_at values are UTC; Riyadh local time = UTC + 3 hours.
+-- Mawjood seed data (MySQL 8.0). All people are fictional.
+-- Run inside the mawjood database after db/schema.sql.
+-- Password for every account: Mawjood-Demo-2026 (demo only).
+-- Dates: the demo week starts Sunday 2026-10-04; past activity is the week
+-- before, upcoming appointments the week after. All *_at values are UTC
+-- (Riyadh = UTC + 3). scripts/reset_db.py --rebase moves them to this week.
 -- =============================================================================
 
 SET NAMES utf8mb4;
 SET time_zone = '+00:00';
 
--- -----------------------------------------------------------------------------
--- colleges (3): the university's three colleges. Fewer than 5 rows on purpose:
--- the university has exactly these three (documented exception).
--- -----------------------------------------------------------------------------
+-- colleges (3): the university's real three colleges (exception to 5-10 rows).
 INSERT INTO colleges (college_id, code, name_ar, name_en, created_at) VALUES
     (1, 'CCS', 'كلية علوم الحاسب والأمن السيبراني', 'College of Computer and Cyber Sciences', '2026-08-01 06:00:00'),
     (2, 'ENG', 'كلية الهندسة',                    'College of Engineering',                 '2026-08-01 06:00:00'),
     (3, 'CBT', 'كلية إدارة الأعمال والسياحة',       'College of Business and Tourism',        '2026-08-01 06:00:00');
 
--- -----------------------------------------------------------------------------
--- departments (12): the university's departments, grouped by college. More
--- than 10 rows on purpose: the real list (documented exception). Departments
--- 7-12 have no people yet; BM has a student but no professors (tests optional
--- participation).
--- -----------------------------------------------------------------------------
+-- departments (12): the real list (exception to 5-10 rows). 7-12 have nobody yet;
+-- BM has a student but no professor.
 INSERT INTO departments (department_id, college_id, code, name_ar, name_en, created_at) VALUES
     (1,  1, 'SE',   'هندسة البرمجيات',                'Software Engineering',                  '2026-08-01 06:00:00'),
     (2,  1, 'CYB',  'الأمن السيبراني والحوسبة الجنائية', 'Cybersecurity and Forensic Computing',  '2026-08-01 06:00:00'),
@@ -46,11 +32,7 @@ INSERT INTO departments (department_id, college_id, code, name_ar, name_en, crea
     (11, 3, 'MKT',  'التسويق',                        'Marketing',                             '2026-08-01 06:00:00'),
     (12, 3, 'IHM',  'إدارة الضيافة الدولية',          'International Hospitality Management',  '2026-08-01 06:00:00');
 
--- -----------------------------------------------------------------------------
--- users (16): 8 professors (ids 1-8), 7 students (9-15), 1 admin (16).
--- users is the supertype, so its row count is the sum of its subtypes.
--- User 13 is deactivated (tests that inactive accounts cannot sign in).
--- -----------------------------------------------------------------------------
+-- users (16): professors 1-8, students 9-15, admin 16. User 13 is deactivated.
 INSERT INTO users (user_id, email, password_hash, role, full_name_ar, full_name_en,
                    preferred_locale, is_active, created_at, updated_at) VALUES
     (1,  'n.alharbi@university.example',    '$argon2id$v=19$m=65536,t=3,p=4$iwU5PcxdfAi//aFShEBwNw$Xwh35LU5EynPNz3Nuhf2xaFoYJFmE3JEv04gBxktV4A',  'professor', 'نورة الحربي',    'Noura Al-Harbi',    'ar', TRUE,  '2026-08-20 06:00:00', '2026-08-20 06:00:00'),
@@ -70,9 +52,7 @@ INSERT INTO users (user_id, email, password_hash, role, full_name_ar, full_name_
     (15, 'h.almansour@university.example',  '$argon2id$v=19$m=65536,t=3,p=4$qPgQVTxIsx4bPYJh9fcsTw$DfiAbtwfkhc03CPtj8qTBtjCZR0vdyYkjoFPEaVQvcA', 'student',   'حصة المنصور',    'Hessa Al-Mansour',  'ar', TRUE,  '2026-08-25 10:00:00', '2026-08-25 10:00:00'),
     (16, 'admin@university.example',        '$argon2id$v=19$m=65536,t=3,p=4$Bg65xv6QMX4IglPnRqaq0g$+N/S0XtuiVZYCEacw5RXy52pgt0UYHRvpMj70b7IBAk', 'admin',     'سلمى الراشد',    'Salma Al-Rashid',   'ar', TRUE,  '2026-08-01 06:00:00', '2026-08-01 06:00:00');
 
--- -----------------------------------------------------------------------------
--- offices (8). Office 6 is shared by professors 6 and 7; office 7 is unassigned.
--- -----------------------------------------------------------------------------
+-- offices (8): office 6 is shared by professors 6 and 7; office 7 is empty.
 INSERT INTO offices (office_id, building_code, floor, room_number, created_at) VALUES
     (1, 'A', 2, '214', '2026-08-01 06:00:00'),
     (2, 'A', 2, '218', '2026-08-01 06:00:00'),
@@ -83,10 +63,8 @@ INSERT INTO offices (office_id, building_code, floor, room_number, created_at) V
     (7, 'C', 4, '410', '2026-08-01 06:00:00'),
     (8, 'B', 2, '221', '2026-08-01 06:00:00');
 
--- -----------------------------------------------------------------------------
--- students (7). Student 15 studies Business Management but books a Civil Engineering professor.
--- -----------------------------------------------------------------------------
--- role is generated by the schema ('student'), so it is not listed.
+-- students (7): role is filled in by the schema. Student 15 (Business) books a
+-- Civil Engineering professor.
 INSERT INTO students (student_id, university_no, department_id, study_year) VALUES
     (9,  'S1001', 1, 3),
     (10, 'S1002', 1, 2),
@@ -96,10 +74,7 @@ INSERT INTO students (student_id, university_no, department_id, study_year) VALU
     (14, 'S1006', 3, 2),
     (15, 'S1007', 6, 1);
 
--- -----------------------------------------------------------------------------
--- professors (8).
--- -----------------------------------------------------------------------------
--- role is generated by the schema ('professor'), so it is not listed.
+-- professors (8): role is filled in by the schema.
 INSERT INTO professors (professor_id, department_id, office_id, honorific,
                         academic_rank) VALUES
     (1, 1, 1, 'dr',   'assistant_professor'),
@@ -111,14 +86,8 @@ INSERT INTO professors (professor_id, department_id, office_id, honorific,
     (7, 4, 6, 'dr',   'assistant_professor'),
     (8, 5, 8, 'dr',   'associate_professor');
 
--- -----------------------------------------------------------------------------
--- schedule_blocks (34): a realistic weekly timetable for every professor.
--- More than 10 rows on purpose: 8 professors x 3-5 weekly blocks is the
--- minimum for the schedule-derived status to be meaningful in a demo.
--- Block 33 is a meeting (shown to students as "Busy"). Block 34 happens once
--- (Thursday 8 October, an exam committee); block 32 ends on 31 December.
--- Times are Riyadh local; day 0 = Sunday ... 4 = Thursday.
--- -----------------------------------------------------------------------------
+-- schedule_blocks (34): a weekly timetable per professor (exception to 5-10 rows).
+-- Times are Riyadh time; day 0 = Sunday ... 4 = Thursday. Block 33 is a meeting.
 INSERT INTO schedule_blocks (block_id, professor_id, kind, day_of_week, start_time, end_time, label) VALUES
     -- 1 Noura Al-Harbi (SE)
     (1,  1, 'class',        0, '08:00', '09:30', 'SE 211'),
@@ -159,22 +128,15 @@ INSERT INTO schedule_blocks (block_id, professor_id, kind, day_of_week, start_ti
     -- 8 Tariq Haddad (EE)
     (29, 8, 'class',        0, '08:00', '09:30', 'EE 202'),
     (30, 8, 'office_hours', 0, '13:00', '14:00', NULL),
-    (31, 8, 'class',        2, '08:00', '09:30', 'EE 202'),
-    (32, 8, 'office_hours', 3, '10:00', '11:00', NULL);
+    (31, 8, 'class',        2, '08:00', '09:30', 'EE 202');
 
-UPDATE schedule_blocks SET ends_on = '2026-12-31' WHERE block_id = 32;
-INSERT INTO schedule_blocks (block_id, professor_id, kind, on_date, start_time, end_time, label) VALUES
-    (34, 1, 'meeting', '2026-10-08', '13:00', '14:00', 'Exam committee');
+-- Block 32 ends on 31 December; block 34 happens once, on 8 October.
+INSERT INTO schedule_blocks (block_id, professor_id, kind, day_of_week, on_date, ends_on, start_time, end_time, label) VALUES
+    (32, 8, 'office_hours', 3,    NULL,         '2026-12-31', '10:00', '11:00', NULL),
+    (34, 1, 'meeting',      NULL, '2026-10-08', NULL,         '13:00', '14:00', 'Exam committee');
 
--- -----------------------------------------------------------------------------
--- booking_periods (22): most professors take bookings in their office hours,
--- so periods 1-18 repeat the 18 office-hours blocks; periods 19-21 lie outside
--- office hours (Noura Al-Harbi on Monday 11:00-12:00, Khalid Al-Otaibi and
--- Omar Bin Salem on Sunday 12:00-13:00): bookable, while the status stays
--- schedule-derived. More than 10 rows on purpose: every professor needs
--- bookable times for the demo (documented exception). Period 22 happens once:
--- Huda Al-Qahtani takes extra bookings on Wednesday 7 October, 13:00-14:00.
--- -----------------------------------------------------------------------------
+-- booking_periods (22): 1-18 match the office hours, 19-21 lie outside them,
+-- 22 happens once (exception to 5-10 rows: every professor needs booking times).
 INSERT INTO booking_periods (period_id, professor_id, day_of_week, start_time, end_time) VALUES
     (1,  1, 0, '10:00', '12:00'),
     (2,  1, 2, '10:00', '11:30'),
@@ -201,13 +163,8 @@ INSERT INTO booking_periods (period_id, professor_id, day_of_week, start_time, e
 INSERT INTO booking_periods (period_id, professor_id, on_date, start_time, end_time) VALUES
     (22, 3, '2026-10-07', '13:00', '14:00');
 
--- -----------------------------------------------------------------------------
--- chat_closed_hours (8): weekly times when students cannot write to the
--- professor (day 0 = Sunday ... 6 = Saturday). An end at or before the start
--- runs into the next day; '00:00' -> '00:00' is the whole day. Closure 7
--- (Tariq Haddad, Monday 08:00-12:00) is active at the demo moment. Closure 8
--- happens once: Reem Al-Dosari closes messages all day on Thursday 15 October.
--- -----------------------------------------------------------------------------
+-- chat_closed_hours (8): day 0 = Sunday ... 6 = Saturday. Closure 7 (Tariq, Monday
+-- 08:00-12:00) is active at the demo moment; closure 8 happens once.
 INSERT INTO chat_closed_hours (closure_id, professor_id, day_of_week, start_time, end_time) VALUES
     (1, 1, 4, '16:00', '00:00'),
     (2, 1, 5, '00:00', '00:00'),
@@ -220,12 +177,7 @@ INSERT INTO chat_closed_hours (closure_id, professor_id, day_of_week, start_time
 INSERT INTO chat_closed_hours (closure_id, professor_id, on_date, start_time, end_time) VALUES
     (8, 7, '2026-10-15', '00:00', '00:00');
 
--- -----------------------------------------------------------------------------
--- skipped_dates (6): single dates on which a weekly row does not happen, all
--- after the demo's two booking weeks (they start on Sunday 18 October), so the
--- demo moment is unchanged: office hours and their booking times on a
--- conference day, a class moved, a closed evening opened once.
--- -----------------------------------------------------------------------------
+-- skipped_dates (6): all from 18 October on, so the demo weeks are unchanged.
 INSERT INTO skipped_dates (skip_id, block_id, period_id, closure_id, skip_date, created_at) VALUES
     (1, 2,    NULL, NULL, '2026-10-18', '2026-10-04 08:00:00'),
     (2, NULL, 1,    NULL, '2026-10-18', '2026-10-04 08:00:00'),
@@ -234,11 +186,7 @@ INSERT INTO skipped_dates (skip_id, block_id, period_id, closure_id, skip_date, 
     (5, 14,   NULL, NULL, '2026-10-25', '2026-10-05 09:00:00'),
     (6, NULL, NULL, 1,    '2026-10-22', '2026-10-05 10:00:00');
 
--- -----------------------------------------------------------------------------
--- status_overrides (8): last week's manual updates (all expired by the anchor
--- week, so live status starts from the schedule). Override 4 has no return
--- time and therefore ended with its Riyadh day.
--- -----------------------------------------------------------------------------
+-- status_overrides (8): last week's manual updates, all expired by the demo week.
 INSERT INTO status_overrides (override_id, professor_id, status, note, created_at, expires_at) VALUES
     (1, 1, 'in_office', 'Grading in my office, please knock', '2026-09-27 06:50:00', '2026-09-27 09:00:00'),
     (2, 3, 'busy',      'اجتماع مجلس القسم',                  '2026-09-27 09:00:00', '2026-09-27 10:00:00'),
@@ -249,13 +197,8 @@ INSERT INTO status_overrides (override_id, professor_id, status, note, created_a
     (7, 8, 'in_office', 'Extra office hours today',           '2026-09-30 07:00:00', '2026-09-30 10:00:00'),
     (8, 6, 'away',      'إجازة مرضية اليوم',                  '2026-10-01 04:30:00', '2026-10-01 21:00:00');
 
--- -----------------------------------------------------------------------------
--- appointments (10): every row sits inside one of the professor's booking
--- periods on the 5-minute grid. 1-5 are last week (closed states); 6-10 are next week.
--- Student 9 holds 2 active future appointments with professor 1 (the limit).
--- Professor 4 suggests another time for 10 (Thursday 10:00, inside their
--- Thursday booking time); student 11 has not answered yet (2026-11-18).
--- -----------------------------------------------------------------------------
+-- appointments (10): 1-5 last week (closed), 6-10 next week. Student 9 has 2 active
+-- appointments with professor 1 (the limit). Professor 4 suggests another time for 10.
 INSERT INTO appointments (appointment_id, student_id, professor_id, starts_at, ends_at,
                           status, topic, note, created_at, updated_at, decline_reason,
                           cancel_reason, proposed_starts_at, proposed_ends_at) VALUES
@@ -270,9 +213,7 @@ INSERT INTO appointments (appointment_id, student_id, professor_id, starts_at, e
     (9,  15, 7, '2026-10-12 07:30:00', '2026-10-12 08:00:00', 'approved',  'exam_review', NULL,                              '2026-09-30 11:00:00', '2026-09-30 14:00:00', NULL, NULL, NULL, NULL),
     (10, 11, 4, '2026-10-13 10:30:00', '2026-10-13 11:00:00', 'pending',   'other',       'Feedback on my project proposal', '2026-10-01 19:15:00', '2026-10-01 19:15:00', NULL, NULL, '2026-10-15 07:00:00', '2026-10-15 07:30:00');
 
--- -----------------------------------------------------------------------------
--- pins (8). Students 12, 13 and 15 have none (home screen empty state).
--- -----------------------------------------------------------------------------
+-- pins (8): students 12, 13 and 15 have none (empty home screen).
 INSERT INTO pins (student_id, professor_id, created_at) VALUES
     (9,  1, '2026-09-01 08:00:00'),
     (9,  2, '2026-09-01 08:01:00'),
@@ -283,10 +224,7 @@ INSERT INTO pins (student_id, professor_id, created_at) VALUES
     (11, 5, '2026-09-05 14:21:00'),
     (14, 5, '2026-09-07 09:00:00');
 
--- -----------------------------------------------------------------------------
--- conversations (5). Any student may write to any professor; every student
--- message below was sent outside the professor's chat_closed_hours.
--- -----------------------------------------------------------------------------
+-- conversations (5): no student message was sent during closed hours.
 INSERT INTO conversations (conversation_id, student_id, professor_id, created_at) VALUES
     (1, 9,  1, '2026-09-30 17:00:00'),
     (2, 10, 1, '2026-09-29 12:00:00'),
@@ -294,11 +232,7 @@ INSERT INTO conversations (conversation_id, student_id, professor_id, created_at
     (4, 14, 5, '2026-09-29 16:05:00'),
     (5, 15, 7, '2026-10-01 18:00:00');
 
--- -----------------------------------------------------------------------------
--- messages (10). read_at NULL = not yet read by the recipient. Message 7
--- replies to message 6, message 9 was edited a minute after it was sent, and
--- message 8 was deleted by its sender (no text, its place kept).
--- -----------------------------------------------------------------------------
+-- messages (10): read_at NULL = unread. 7 replies to 6, 9 is edited, 8 is deleted.
 INSERT INTO messages (message_id, conversation_id, sender_role, body, created_at, read_at) VALUES
     (1,  1, 'student',   'السلام عليكم دكتورة، هل أحضر مسودة التقرير معي في موعد الأحد؟', '2026-09-30 17:00:00', '2026-09-30 18:10:00'),
     (2,  1, 'professor', 'وعليكم السلام، نعم أحضرها مطبوعة لو سمحت.',                    '2026-09-30 18:12:00', '2026-09-30 18:30:00'),
@@ -311,15 +245,13 @@ INSERT INTO messages (message_id, conversation_id, sender_role, body, created_at
     (9,  4, 'professor', 'No problem, Sarah. Book another slot when you are ready.',    '2026-09-29 17:01:00', NULL),
     (10, 5, 'student',   'دكتورة ريم، هل تشمل المراجعة الفصل الخامس؟',                   '2026-10-01 18:00:00', NULL);
 
+-- Final state of messages 7, 9 and 8: a reply, an edit and a delete.
 UPDATE messages SET reply_to_id = 6 WHERE message_id = 7;
 UPDATE messages SET body = 'No problem, Sarah. Book another time when you are ready.',
                     edited_at = '2026-09-29 17:02:00' WHERE message_id = 9;
 UPDATE messages SET body = NULL, deleted_at = '2026-09-29 17:30:00' WHERE message_id = 8;
 
--- -----------------------------------------------------------------------------
--- notifications (10). Each goes to a participant of the linked appointment or
--- conversation.
--- -----------------------------------------------------------------------------
+-- notifications (10): each goes to someone in the linked appointment or conversation.
 INSERT INTO notifications (notification_id, user_id, type, appointment_id, conversation_id, created_at, read_at) VALUES
     (1,  1,  'appointment_requested', 7,    NULL, '2026-10-01 13:05:00', NULL),
     (2,  9,  'appointment_approved',  6,    NULL, '2026-09-30 16:20:00', '2026-09-30 16:45:00'),
@@ -332,10 +264,7 @@ INSERT INTO notifications (notification_id, user_id, type, appointment_id, conve
     (9,  14, 'new_message',           NULL, 4,    '2026-09-29 17:01:00', NULL),
     (10, 7,  'new_message',           NULL, 5,    '2026-10-01 18:00:00', NULL);
 
--- -----------------------------------------------------------------------------
--- contact_messages (6). Three from signed-in accounts (user_id set), three from
--- people without one or not signed in; three handled, three still open.
--- -----------------------------------------------------------------------------
+-- contact_messages (6): 3 from signed-in users, 3 handled.
 INSERT INTO contact_messages (contact_id, user_id, sender_name, sender_email, topic, body, created_at, handled_at) VALUES
     (1, 9,    'Saad Al-Mutairi',  's.almutairi@university.example', 'idea',    'Could Mawjood remind me ten minutes before an appointment?',          '2026-10-01 10:00:00', '2026-10-02 08:00:00'),
     (2, NULL, 'Rakan Al-Juhani',  'r.aljuhani@university.example',  'account', 'I cannot sign in: it says my account is not active.',                 '2026-10-03 07:20:00', NULL),

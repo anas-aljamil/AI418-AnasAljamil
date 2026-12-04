@@ -1,9 +1,7 @@
 -- =============================================================================
--- Migration 2026-11-18 (owner request S5d, forgotten password by email): the one
--- open reset link of an account, stored as the SHA-256 of its token. Run after
--- 2026-11-18-cancel-reason-and-proposals.sql, once, in the mawjood database:
--- mysql -u root -p mawjood < this file. Existing data is kept; no account has an
--- open link.
+-- Migration 2026-11-18: Forgotten-password links (SHA-256 of the token).
+-- Keeps existing data. Run once, in order (CLAUDE.md Section 12):
+--     mysql -u root -p mawjood < db/migrations/2026-11-18-password-reset.sql
 -- =============================================================================
 
 ALTER TABLE users
