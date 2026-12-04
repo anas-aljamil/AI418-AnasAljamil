@@ -1,11 +1,8 @@
 -- =============================================================================
--- Migration 2026-11-11 (owner decisions): weekly or dated schedule rows with
--- skipped dates, and no per-professor usual appointment length.
--- Brings a database built from the earlier schema.sql up to the current one
--- without losing data (a fresh database needs only schema.sql and seed.sql).
--- Run once, in the mawjood database: mysql -u root -p mawjood < this file.
--- The 'meeting' block kind of the same day is included (step 1) for databases
--- that do not have it yet; it is harmless when they do.
+-- Migration 2026-11-11: Weekly or dated schedule rows, skipped dates, no usual appointment length.
+-- Also adds the 'meeting' block kind (harmless if it is already there).
+-- Keeps existing data. Run once, in order (CLAUDE.md Section 12):
+--     mysql -u root -p mawjood < db/migrations/2026-11-11-dates-and-skips.sql
 -- =============================================================================
 
 -- 1. The timetable kinds: office hours, classes and meetings.

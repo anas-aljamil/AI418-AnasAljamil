@@ -1,7 +1,7 @@
 -- =============================================================================
--- Migration 2026-11-11 (owner decision): edited, deleted and reply messages.
--- Run after 2026-11-11-dates-and-skips.sql, once, in the mawjood database:
--- mysql -u root -p mawjood < this file. Existing messages are kept.
+-- Migration 2026-11-11: Edited, deleted and reply messages.
+-- Keeps existing data. Run once, in order (CLAUDE.md Section 12):
+--     mysql -u root -p mawjood < db/migrations/2026-11-11-chat-actions.sql
 -- =============================================================================
 
 ALTER TABLE messages

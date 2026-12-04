@@ -1,8 +1,7 @@
 -- =============================================================================
--- Migration 2026-11-16 (owner request, site review): messages from the Help and
--- contact screen, and an optional reason when a professor declines a request.
--- Run after 2026-11-11-chat-actions.sql, once, in the mawjood database:
--- mysql -u root -p mawjood < this file. Existing data is kept.
+-- Migration 2026-11-16: Contact messages and a decline reason on appointments.
+-- Keeps existing data. Run once, in order (CLAUDE.md Section 12):
+--     mysql -u root -p mawjood < db/migrations/2026-11-16-contact-and-decline.sql
 -- =============================================================================
 
 ALTER TABLE appointments
@@ -10,14 +9,7 @@ ALTER TABLE appointments
     ADD CONSTRAINT ck_appointments_decline_reason CHECK (
         decline_reason IS NULL OR (status = 'declined' AND CHAR_LENGTH(decline_reason) >= 1));
 
--- -----------------------------------------------------------------------------
--- contact_messages: what people send through Help and contact (2026-11-16). The
--- form is open without an account, so the sender gives a name and a reply
--- address; user_id links the account when one was signed in (SET NULL keeps
--- the message if the account is deleted). The name and address are the ones
--- given for this message, not copies of the account (docs/normalization.md).
--- handled_at: when the administrator dealt with it; NULL = still open.
--- -----------------------------------------------------------------------------
+-- contact_messages: messages sent from Help and contact.
 CREATE TABLE contact_messages (
     contact_id    INT           NOT NULL AUTO_INCREMENT,
     user_id       INT           NULL,
