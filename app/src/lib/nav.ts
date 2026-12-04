@@ -63,7 +63,7 @@ const TITLES: [RegExp, string][] = [
 
 // Screens the lite build leaves out (lib/edition.ts); they show the not-found page there.
 const LEFT_OUT_OF_LITE =
-  /^\/((staff\/)?messages|conversations\/\d+|notifications|sign-up|forgot-password|reset-password)$/;
+  /^\/((staff\/)?messages|conversations\/\d+|notifications|forgot-password|reset-password)$/;
 
 /**
  * The i18n key of a screen's name for the browser tab; null for the start route (which only

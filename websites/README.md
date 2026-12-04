@@ -5,7 +5,7 @@ Mawjood comes as two websites made from the same code. Each has its own database
 | Folder | Website | Address on this computer | Database | What it has |
 |---|---|---|---|---|
 | `full/` | Full | http://localhost:8000 | `mawjood` (DB_NAME in .env) | Everything |
-| `lite/` | Lite | http://127.0.0.1:8001 | `mawjood_lite` | Only the main features: status, search, professor profiles, booking, appointments, requests, the schedule, help and the admin area. No chat, notifications, sign-up, forgotten password, voice commands or next-step tips. |
+| `lite/` | Lite | http://127.0.0.1:8001 | `mawjood_lite` | Only the main features: status, search, professor profiles, booking, appointments, requests, the schedule, help, sign-up and the admin area. No chat, notifications, forgotten password, voice commands or next-step tips. |
 
 Both can run at the same time, because they use different ports.
 

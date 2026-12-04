@@ -3,8 +3,8 @@
  * (features/auth/AuthFrame.tsx). The role comes from the account.
  * Return on the email field moves to the password; return on the password signs in.
  * Errors say what happened and how to fix it, and are announced to screen readers.
- * New users go to Create an account (sign-up.tsx); the lite build has neither that link nor
- * Forgot password? (lib/edition.ts).
+ * New users go to Create an account (sign-up.tsx); the lite build has no Forgot password?
+ * (lib/edition.ts).
  *
  * M3 usability study, findings F1 and F2: participants did not know which email to use and the
  * error did not say why. So the email field says which address each role uses before anything
@@ -170,13 +170,7 @@ export default function SignInScreen() {
           disabled={busy}
           block
         />
-        {LITE ? null : (
-          <Button
-            variant="quiet"
-            label={t('signup.link')}
-            onPress={() => router.push('/sign-up')}
-          />
-        )}
+        <Button variant="quiet" label={t('signup.link')} onPress={() => router.push('/sign-up')} />
         <Button variant="quiet" label={t('help.title')} onPress={() => router.push('/help')} />
         {demo ? (
           // Only in a build made for showing the app (EXPO_PUBLIC_DEMO=1).
