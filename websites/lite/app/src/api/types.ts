@@ -157,16 +157,6 @@ export interface BookingPeriod extends Repeats {
   end_time: string;
 }
 
-/**
- * Closed hours for student messages (any day). An end at or before the start runs into the
- * next day; equal times close the whole day.
- */
-export interface ChatClosure extends Repeats {
-  closure_id: number;
-  start_time: string;
-  end_time: string;
-}
-
 export interface ProfessorDetail extends ProfessorSummary {
   academic_rank: Rank;
   today: { date: string; day_of_week: number; now_local_time: string; blocks: Block[] };
@@ -176,8 +166,6 @@ export interface ProfessorDetail extends ProfessorSummary {
   booking_periods: BookingPeriod[];
   /** The dates of this week and next with a booking time (the booking calendar). */
   booking_days: string[];
-  /** Set while the professor's closed hours are on: students can write again at this time. */
-  messages_closed_until: string | null;
 }
 
 /** A possible start (every 5 minutes in the booking periods). */
@@ -228,78 +216,12 @@ export interface AdminStudent extends Account {
   study_year: number;
 }
 
-export interface Participant extends Person {
-  role: 'student' | 'professor';
-  honorific: Honorific | null;
-  photo_updated_at?: string | null;
-}
-
 /** GET /users/{id}/photo: the image in base64. */
 export interface Photo {
   user_id: number;
   content_type: 'image/jpeg' | 'image/png' | 'image/webp';
   data: string;
   updated_at: string;
-}
-
-/** The message a reply quotes; body is null when that message was deleted. */
-export interface QuotedMessage {
-  message_id: number;
-  mine: boolean;
-  body: string | null;
-}
-
-export interface ChatMessage {
-  message_id: number;
-  sender_role: 'student' | 'professor';
-  mine: boolean;
-  /** null once the sender deleted it (its place stays). */
-  body: string | null;
-  created_at: string;
-  edited_at: string | null;
-  deleted_at: string | null;
-  read_at: string | null;
-  reply_to: QuotedMessage | null;
-  /** Until then the sender may change the text (15 minutes); null otherwise. */
-  editable_until: string | null;
-}
-
-export interface Conversation {
-  conversation_id: number;
-  other: Participant;
-  last_message: { body: string | null; mine: boolean; created_at: string } | null;
-  unread_count: number;
-  created_at: string;
-  /** Set while the professor's closed hours are on: students can write again at this time. */
-  closed_until: string | null;
-}
-
-export type NotificationType =
-  | 'appointment_requested'
-  | 'appointment_approved'
-  | 'appointment_declined'
-  | 'appointment_cancelled'
-  | 'appointment_moved'
-  | 'slot_freed'
-  | 'time_proposed'
-  | 'proposal_accepted'
-  | 'proposal_declined'
-  | 'new_message';
-
-export interface AppNotification {
-  notification_id: number;
-  type: NotificationType;
-  created_at: string;
-  read_at: string | null;
-  appointment_id: number | null;
-  conversation_id: number | null;
-  actor: Participant | null;
-  starts_at: string | null;
-}
-
-export interface Unread {
-  notifications: number;
-  messages: number;
 }
 
 /** GET /admin/reports: appointments per professor (most first) and per Riyadh start hour. */

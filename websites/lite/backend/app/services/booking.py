@@ -10,27 +10,27 @@ index and overlap triggers) act as the backstop:
 * cancellation is allowed until 1 hour before the start;
 * transitions: pending -> approved | declined | cancelled;
   approved -> cancelled | completed | no_show (the last two once it has started);
-* when an appointment is cancelled, the student booked right after it that day is
-  told the time before theirs is free if they could move into it; a student may
-  move their own pending or approved appointment earlier on the same day, keeping
-  its length and status (the professor is told);
+* a student may move their own pending or approved appointment earlier on the same
+  day, keeping its length and status;
 * a professor may give a reason when declining or cancelling, and may suggest
   another time for a pending or approved request (same length, inside a booking
   time, free); the student accepts it (the appointment moves there and is
   approved) or turns it down (it stays as it was). A suggestion reserves nothing,
   so Accept checks the time is still free. Any other change ends the suggestion.
+
+Mawjood Lite has no notifications, so nobody is told about these changes; each side
+sees them on their Appointments or Requests screen.
 """
 
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.core.clock import local_slot_to_utc, to_riyadh
 from app.core.errors import AppError, forbidden, mysql_error_number, not_found
-from app.models import Appointment, BookingPeriod, Notification, Professor, Student, User
-from app.services.notify import notify
+from app.models import Appointment, BookingPeriod, Professor, Student, User
 from app.services.slots import DEFAULT_MINUTES, booking_window_end, find_period, free_starts
 
 ACTIVE = ("pending", "approved")
@@ -85,26 +85,6 @@ def earlier_starts(db: Session, appointment: Appointment, now: datetime) -> list
     busy = _busy_on(db, appointment.professor_id, day, appointment.appointment_id)
     starts = free_starts(_periods(db, appointment.professor_id), day, now, busy, minutes)
     return [start for start in starts if start < appointment.starts_at]
-
-
-def _tell_next_student(db: Session, cancelled: Appointment, now: datetime) -> None:
-    """After a cancellation, the next appointment that day may move into the freed time."""
-    day_end = local_slot_to_utc(to_riyadh(cancelled.starts_at).date() + timedelta(days=1), time())
-    following = db.scalars(
-        select(Appointment)
-        .where(
-            Appointment.professor_id == cancelled.professor_id,
-            Appointment.status.in_(ACTIVE),
-            Appointment.starts_at >= cancelled.ends_at,
-            Appointment.starts_at < day_end,
-        )
-        .order_by(Appointment.starts_at)
-        .limit(1)
-    ).first()
-    if following is None or following.student_id == cancelled.student_id:
-        return
-    if any(start < cancelled.ends_at for start in earlier_starts(db, following, now)):
-        notify(db, following.student_id, "slot_freed", now, appointment_id=following.appointment_id)
 
 
 def book(
@@ -173,7 +153,6 @@ def book(
         if mysql_error_number(exc) in (1062, 1644):
             raise SLOT_TAKEN from exc
         raise
-    notify(db, professor_id, "appointment_requested", now, appointment_id=appointment.appointment_id)
     db.commit()
     return appointment
 
@@ -186,7 +165,6 @@ TRANSITIONS = {
     "complete": ({"professor"}, {"approved"}, "completed"),
     "no-show": ({"professor"}, {"approved"}, "no_show"),
 }
-NOTIFY_STUDENT = {"approved": "appointment_approved", "declined": "appointment_declined"}
 
 
 def get_for_participant(db: Session, appointment_id: int, user: User) -> Appointment:
@@ -221,24 +199,11 @@ def transition(
 
     appointment.status, appointment.updated_at = new_state, now
     # Whatever happens to the request, an open suggestion of another time is over.
-    _end_proposal(db, appointment, now)
+    _end_proposal(appointment)
     if new_state == "declined":
         appointment.decline_reason = reason
     if new_state == "cancelled" and user.role == "professor":
         appointment.cancel_reason = reason
-    if new_state in NOTIFY_STUDENT:
-        notify(
-            db,
-            appointment.student_id,
-            NOTIFY_STUDENT[new_state],
-            now,
-            appointment_id=appointment.appointment_id,
-        )
-    elif new_state == "cancelled":
-        other = appointment.professor_id if user.user_id == appointment.student_id else appointment.student_id
-        notify(db, other, "appointment_cancelled", now, appointment_id=appointment.appointment_id)
-        db.flush()
-        _tell_next_student(db, appointment, now)
     db.commit()
     return appointment
 
@@ -271,7 +236,7 @@ def move_earlier(
         raise SLOT_TAKEN
 
     appointment.starts_at, appointment.ends_at, appointment.updated_at = starts_at, starts_at + length, now
-    _end_proposal(db, appointment, now)
+    _end_proposal(appointment)
     try:
         db.flush()
     except DBAPIError as exc:
@@ -279,17 +244,6 @@ def move_earlier(
         if mysql_error_number(exc) in (1062, 1644):
             raise SLOT_TAKEN from exc
         raise
-    # The "time freed" notice has been acted on.
-    db.execute(
-        update(Notification)
-        .where(
-            Notification.appointment_id == appointment.appointment_id,
-            Notification.type == "slot_freed",
-            Notification.read_at.is_(None),
-        )
-        .values(read_at=now)
-    )
-    notify(db, appointment.professor_id, "appointment_moved", now, appointment_id=appointment.appointment_id)
     db.commit()
     return appointment
 
@@ -299,20 +253,9 @@ def move_earlier(
 NO_PROPOSAL = AppError(409, "NO_PROPOSAL", "There is no other time suggested for this appointment.")
 
 
-def _end_proposal(db: Session, appointment: Appointment, now: datetime) -> None:
-    """Clear an open suggestion; its notice to the student no longer asks for an answer."""
-    if appointment.proposed_starts_at is None:
-        return
+def _end_proposal(appointment: Appointment) -> None:
+    """Clear an open suggestion."""
     appointment.proposed_starts_at = appointment.proposed_ends_at = None
-    db.execute(
-        update(Notification)
-        .where(
-            Notification.appointment_id == appointment.appointment_id,
-            Notification.type == "time_proposed",
-            Notification.read_at.is_(None),
-        )
-        .values(read_at=now)
-    )
 
 
 def _flush_move(db: Session) -> None:
@@ -353,18 +296,16 @@ def propose(db: Session, appointment_id: int, starts_at: datetime, user: User, n
         db, appointment.professor_id, starts_at, starts_at + length, exclude_id=appointment.appointment_id
     ):
         raise SLOT_TAKEN
-    # A new suggestion replaces an earlier one, and its notice.
-    _end_proposal(db, appointment, now)
+    # A new suggestion replaces an earlier one.
     appointment.proposed_starts_at, appointment.proposed_ends_at = starts_at, starts_at + length
     appointment.updated_at = now
-    notify(db, appointment.student_id, "time_proposed", now, appointment_id=appointment.appointment_id)
     db.commit()
     return appointment
 
 
 def answer_proposal(db: Session, appointment_id: int, accept: bool, user: User, now: datetime) -> Appointment:
     """The student takes the suggested time (the appointment moves there and is approved) or
-    keeps their own; the professor is told either way."""
+    keeps their own."""
     appointment = get_for_participant(db, appointment_id, user)
     if user.user_id != appointment.student_id:
         raise forbidden("Only the student who booked can answer a suggested time.")
@@ -376,14 +317,12 @@ def answer_proposal(db: Session, appointment_id: int, accept: bool, user: User, 
             raise AppError(422, "SLOT_IN_PAST", "The suggested time has already passed.")
         if overlapping_active(db, appointment.professor_id, starts_at, ends_at, exclude_id=appointment_id):
             raise SLOT_TAKEN
-        _end_proposal(db, appointment, now)
+        _end_proposal(appointment)
         appointment.starts_at, appointment.ends_at, appointment.status = starts_at, ends_at, "approved"
         appointment.updated_at = now
         _flush_move(db)
     else:
-        _end_proposal(db, appointment, now)
+        _end_proposal(appointment)
         appointment.updated_at = now
-    kind = "proposal_accepted" if accept else "proposal_declined"
-    notify(db, appointment.professor_id, kind, now, appointment_id=appointment.appointment_id)
     db.commit()
     return appointment

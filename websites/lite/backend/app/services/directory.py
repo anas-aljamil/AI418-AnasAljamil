@@ -18,7 +18,6 @@ from app.schemas import (
     StatusOut,
     TodayOut,
 )
-from app.services.chat import closed_until
 from app.services.occurrence import occurs_on
 from app.services.slots import booking_days
 from app.services.status import EffectiveStatus, effective_status
@@ -59,7 +58,6 @@ def load_professors(db: Session, ids: list[int] | None = None, active_only: bool
             joinedload(Professor.office),
             selectinload(Professor.blocks),
             selectinload(Professor.booking_periods),
-            selectinload(Professor.chat_closures),
         )
     )
     if active_only:
@@ -144,5 +142,4 @@ def detail(
         week=week_of(professor, local.date(), today),
         booking_periods=[PeriodOut.model_validate(p) for p in professor.booking_periods],
         booking_days=booking_days(professor.booking_periods, now),
-        messages_closed_until=closed_until(professor.chat_closures, now),
     )

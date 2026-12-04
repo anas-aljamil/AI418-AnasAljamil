@@ -11,7 +11,6 @@ import type {
   Appointment,
   Block,
   BookingPeriod,
-  ChatClosure,
   College,
   DaySlots,
   Department,
@@ -47,7 +46,7 @@ export const queryKeys = {
   earlierStarts: (id: number) => ['appointments', id, 'earlier'] as const,
   myStatus: ['me', 'status'] as const,
   mySchedule: ['me', 'schedule'] as const,
-  myRanges: (kind: RangeKind) => ['me', kind] as const,
+  myRanges: ['me', 'booking-periods'] as const,
   admin: (resource: AdminResource) => ['admin', resource] as const,
 };
 
@@ -355,8 +354,7 @@ export function useDeleteBlock() {
   });
 }
 
-/** Times that are not timetable blocks: booking periods and chat closed hours. */
-export type RangeKind = 'booking-periods' | 'chat-closed-hours';
+/** Booking periods, edited like timetable blocks (features/schedule/WeeklyRanges.tsx). */
 export interface WeeklyRange extends Repeats {
   id: number;
   start_time: string;
@@ -364,54 +362,54 @@ export interface WeeklyRange extends Repeats {
 }
 export type RangeInput = Omit<WeeklyRange, 'id' | 'skipped_dates'>;
 
-const rangeOf = ({ period_id, closure_id, ...row }: BookingPeriod & ChatClosure): WeeklyRange => ({
-  id: period_id ?? closure_id,
-  ...row,
-});
+const rangeOf = ({ period_id, ...row }: BookingPeriod): WeeklyRange => ({ id: period_id, ...row });
 
-export function useMyRanges(kind: RangeKind) {
+export function useMyRanges() {
   return useQuery({
-    queryKey: queryKeys.myRanges(kind),
+    queryKey: queryKeys.myRanges,
     queryFn: () =>
-      api<Page<BookingPeriod & ChatClosure>>(`/me/${kind}?limit=100`).then((page) =>
+      api<Page<BookingPeriod>>('/me/booking-periods?limit=100').then((page) =>
         page.items.map(rangeOf),
       ),
   });
 }
 
-function useRangeSettled(kind: RangeKind) {
+function useRangeSettled() {
   const client = useQueryClient();
   return () => {
-    client.invalidateQueries({ queryKey: queryKeys.myRanges(kind) });
+    client.invalidateQueries({ queryKey: queryKeys.myRanges });
     // Profiles show booking periods.
     client.invalidateQueries({ queryKey: ['professor'] });
   };
 }
 
-export function useSaveRange(kind: RangeKind) {
-  const onSettled = useRangeSettled(kind);
+export function useSaveRange() {
+  const onSettled = useRangeSettled();
   return useMutation({
     mutationFn: ({ id, range }: { id: number | null; range: RangeInput }) =>
       id === null
-        ? api<unknown>(`/me/${kind}`, 'POST', range)
-        : api<unknown>(`/me/${kind}/${id}`, 'PUT', range),
+        ? api<unknown>('/me/booking-periods', 'POST', range)
+        : api<unknown>(`/me/booking-periods/${id}`, 'PUT', range),
     onSettled,
   });
 }
 
-export function useDeleteRange(kind: RangeKind) {
-  const onSettled = useRangeSettled(kind);
+export function useDeleteRange() {
+  const onSettled = useRangeSettled();
   return useMutation({
-    mutationFn: (id: number) => api<void>(`/me/${kind}/${id}`, 'DELETE'),
+    mutationFn: (id: number) => api<void>(`/me/booking-periods/${id}`, 'DELETE'),
     onSettled,
   });
 }
+
+/** Where a weekly row lives: a timetable block or a booking period. */
+export type SkipPath = 'schedule' | 'booking-periods';
 
 /**
- * Leave one date out of a weekly block, booking period or closed hours, or bring it back
+ * Leave one date out of a weekly block or booking period, or bring it back
  * (POST and DELETE /me/{path}/{id}/skips).
  */
-export function useSkipDate(path: 'schedule' | RangeKind) {
+export function useSkipDate(path: SkipPath) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, date, skip }: { id: number; date: string; skip: boolean }) =>
@@ -420,7 +418,7 @@ export function useSkipDate(path: 'schedule' | RangeKind) {
         : api<unknown>(`/me/${path}/${id}/skips/${date}`, 'DELETE'),
     onSettled: () => {
       client.invalidateQueries({
-        queryKey: path === 'schedule' ? queryKeys.mySchedule : queryKeys.myRanges(path),
+        queryKey: path === 'schedule' ? queryKeys.mySchedule : queryKeys.myRanges,
       });
       client.invalidateQueries({ queryKey: ['professor'] });
     },

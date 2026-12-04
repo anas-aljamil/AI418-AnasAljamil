@@ -1,6 +1,8 @@
 -- =============================================================================
--- Mawjood database schema (MySQL 8.0.16+, InnoDB, utf8mb4).
--- Run inside the mawjood database (db/create_database.sql), then db/seed.sql.
+-- Mawjood Lite database schema (MySQL 8.0.16+, InnoDB, utf8mb4): the full
+-- website's schema without chat, notifications, chat closed hours and
+-- password-reset links, which Mawjood Lite does not have.
+-- Run inside the mawjood_lite database (db/create_database.sql), then db/seed.sql.
 -- Creating the triggers needs root, or log_bin_trust_function_creators = 1.
 --
 -- Conventions:
@@ -8,7 +10,7 @@
 --   * day_of_week: 0 = Sunday ... 6 = Saturday.
 --   * Code columns (role, status, kind, ...) use utf8mb4_0900_bin, so CHECK
 --     lists match exactly ('Student' is not 'student').
---   * Derived values (live status, notification text) are not stored.
+--   * Derived values (live status) are not stored.
 -- =============================================================================
 
 SET NAMES utf8mb4;
@@ -16,13 +18,9 @@ SET time_zone = '+00:00';
 
 -- Drop children before parents so the script can be re-run.
 DROP TABLE IF EXISTS contact_messages;
-DROP TABLE IF EXISTS notifications;
-DROP TABLE IF EXISTS messages;
-DROP TABLE IF EXISTS conversations;
 DROP TABLE IF EXISTS pins;
 DROP TABLE IF EXISTS appointments;
 DROP TABLE IF EXISTS status_overrides;
-DROP TABLE IF EXISTS chat_closed_hours;
 DROP TABLE IF EXISTS booking_periods;
 DROP TABLE IF EXISTS schedule_blocks;
 DROP TABLE IF EXISTS professors;
@@ -69,7 +67,7 @@ CREATE TABLE departments (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
 -- users: every account (students and professors also have a row in their own table).
--- photo: optional, at most 256 KB. password_reset_hash: SHA-256 of the open reset link.
+-- photo: optional, at most 256 KB.
 CREATE TABLE users (
     user_id                    INT          NOT NULL AUTO_INCREMENT,
     email                      VARCHAR(254) NOT NULL,
@@ -84,11 +82,8 @@ CREATE TABLE users (
     photo                      MEDIUMBLOB   NULL,
     photo_type                 VARCHAR(10)  COLLATE utf8mb4_0900_bin NULL,
     photo_updated_at           DATETIME     NULL,
-    password_reset_hash        CHAR(64)     COLLATE utf8mb4_0900_bin NULL,
-    password_reset_expires_at  DATETIME     NULL,
     PRIMARY KEY (user_id),
     CONSTRAINT uq_users_email          UNIQUE (email),
-    CONSTRAINT uq_users_password_reset UNIQUE (password_reset_hash),
     -- Lets students and professors reference (user_id, role).
     CONSTRAINT uq_users_id_role        UNIQUE (user_id, role),
     CONSTRAINT ck_users_email CHECK (
@@ -104,11 +99,7 @@ CREATE TABLE users (
     CONSTRAINT ck_users_photo_parts CHECK (
         (photo IS NULL) = (photo_type IS NULL) AND (photo IS NULL) = (photo_updated_at IS NULL)),
     CONSTRAINT ck_users_photo_type CHECK (photo_type IN ('image/jpeg', 'image/png', 'image/webp')),
-    CONSTRAINT ck_users_photo_size CHECK (LENGTH(photo) BETWEEN 100 AND 262144),
-    -- Both reset columns set or both NULL; the hash is lower-case hex.
-    CONSTRAINT ck_users_password_reset CHECK (
-        (password_reset_hash IS NULL) = (password_reset_expires_at IS NULL)
-        AND REGEXP_LIKE(password_reset_hash, '^[0-9a-f]{64}$', 'c'))
+    CONSTRAINT ck_users_photo_size CHECK (LENGTH(photo) BETWEEN 100 AND 262144)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
 -- offices: office rooms; several professors may share one.
@@ -226,50 +217,22 @@ CREATE TABLE booking_periods (
     CONSTRAINT ck_booking_periods_on_date CHECK (on_date IS NULL OR DAYOFWEEK(on_date) BETWEEN 1 AND 5)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
--- chat_closed_hours: when students cannot message this professor. Any day of
--- the week. An end at or before the start runs past midnight; equal times = all day.
-CREATE TABLE chat_closed_hours (
-    closure_id    INT     NOT NULL AUTO_INCREMENT,
-    professor_id  INT     NOT NULL,
-    day_of_week   TINYINT NULL,
-    on_date       DATE    NULL,
-    ends_on       DATE    NULL,
-    start_time    TIME    NOT NULL,
-    end_time      TIME    NOT NULL,
-    PRIMARY KEY (closure_id),
-    CONSTRAINT uq_chat_closed_hours_start UNIQUE (professor_id, day_of_week, start_time),
-    CONSTRAINT uq_chat_closed_hours_date  UNIQUE (professor_id, on_date, start_time),
-    CONSTRAINT fk_chat_closed_hours_professor FOREIGN KEY (professor_id)
-        REFERENCES professors (professor_id) ON DELETE CASCADE ON UPDATE RESTRICT,
-    CONSTRAINT ck_chat_closed_hours_day   CHECK (day_of_week BETWEEN 0 AND 6),
-    CONSTRAINT ck_chat_closed_hours_range CHECK (start_time >= '00:00:00' AND start_time < '24:00:00'
-                                                 AND end_time >= '00:00:00' AND end_time < '24:00:00'),
-    CONSTRAINT ck_chat_closed_hours_grid  CHECK (TIME_TO_SEC(start_time) % 900 = 0
-                                                 AND TIME_TO_SEC(end_time) % 900 = 0),
-    CONSTRAINT ck_chat_closed_hours_when  CHECK ((day_of_week IS NULL) <> (on_date IS NULL)),
-    CONSTRAINT ck_chat_closed_hours_ends  CHECK (ends_on IS NULL OR day_of_week IS NOT NULL)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
-
--- skipped_dates: a date on which a weekly block, booking period or closure does
--- not happen. Exactly one parent is set (checked by the triggers at the end,
+-- skipped_dates: a date on which a weekly block or booking period does not
+-- happen. Exactly one parent is set (checked by the triggers at the end,
 -- because MySQL forbids a CHECK on columns with ON DELETE CASCADE).
 CREATE TABLE skipped_dates (
     skip_id     INT      NOT NULL AUTO_INCREMENT,
     block_id    INT      NULL,
     period_id   INT      NULL,
-    closure_id  INT      NULL,
     skip_date   DATE     NOT NULL,
     created_at  DATETIME NOT NULL DEFAULT (UTC_TIMESTAMP()),
     PRIMARY KEY (skip_id),
     CONSTRAINT uq_skipped_dates_block   UNIQUE (block_id, skip_date),
     CONSTRAINT uq_skipped_dates_period  UNIQUE (period_id, skip_date),
-    CONSTRAINT uq_skipped_dates_closure UNIQUE (closure_id, skip_date),
     CONSTRAINT fk_skipped_dates_block FOREIGN KEY (block_id)
         REFERENCES schedule_blocks (block_id) ON DELETE CASCADE ON UPDATE RESTRICT,
     CONSTRAINT fk_skipped_dates_period FOREIGN KEY (period_id)
         REFERENCES booking_periods (period_id) ON DELETE CASCADE ON UPDATE RESTRICT,
-    CONSTRAINT fk_skipped_dates_closure FOREIGN KEY (closure_id)
-        REFERENCES chat_closed_hours (closure_id) ON DELETE CASCADE ON UPDATE RESTRICT,
     CONSTRAINT ck_skipped_dates_created CHECK (created_at >= '2026-01-01 00:00:00')
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
@@ -353,80 +316,6 @@ CREATE TABLE pins (
         REFERENCES professors (professor_id) ON DELETE CASCADE ON UPDATE RESTRICT
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
--- conversations: one chat per student-professor pair.
-CREATE TABLE conversations (
-    conversation_id  INT      NOT NULL AUTO_INCREMENT,
-    student_id       INT      NOT NULL,
-    professor_id     INT      NOT NULL,
-    created_at       DATETIME NOT NULL DEFAULT (UTC_TIMESTAMP()),
-    PRIMARY KEY (conversation_id),
-    CONSTRAINT uq_conversations_pair UNIQUE (student_id, professor_id),
-    KEY ix_conversations_professor (professor_id),
-    CONSTRAINT fk_conversations_student FOREIGN KEY (student_id)
-        REFERENCES students (student_id) ON DELETE CASCADE ON UPDATE RESTRICT,
-    CONSTRAINT fk_conversations_professor FOREIGN KEY (professor_id)
-        REFERENCES professors (professor_id) ON DELETE CASCADE ON UPDATE RESTRICT
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
-
--- messages: sender_role + conversation tell who sent it and to whom.
--- A deleted message keeps its row with body NULL. reply_to_id quotes an earlier
--- message of the same conversation (checked by the triggers at the end).
-CREATE TABLE messages (
-    message_id       INT           NOT NULL AUTO_INCREMENT,
-    conversation_id  INT           NOT NULL,
-    sender_role      VARCHAR(10)   COLLATE utf8mb4_0900_bin NOT NULL,
-    body             VARCHAR(1000) NULL,
-    reply_to_id      INT           NULL,
-    created_at       DATETIME      NOT NULL DEFAULT (UTC_TIMESTAMP()),
-    edited_at        DATETIME      NULL,
-    deleted_at       DATETIME      NULL,
-    read_at          DATETIME      NULL,
-    PRIMARY KEY (message_id),
-    KEY ix_messages_conversation_time (conversation_id, created_at),
-    KEY ix_messages_reply (reply_to_id),
-    CONSTRAINT fk_messages_conversation FOREIGN KEY (conversation_id)
-        REFERENCES conversations (conversation_id) ON DELETE CASCADE ON UPDATE RESTRICT,
-    CONSTRAINT fk_messages_reply FOREIGN KEY (reply_to_id)
-        REFERENCES messages (message_id) ON DELETE SET NULL ON UPDATE RESTRICT,
-    CONSTRAINT ck_messages_sender_role CHECK (sender_role IN ('student', 'professor')),
-    CONSTRAINT ck_messages_body        CHECK (CHAR_LENGTH(TRIM(body)) >= 1),
-    CONSTRAINT ck_messages_deleted     CHECK ((deleted_at IS NULL) = (body IS NOT NULL)),
-    CONSTRAINT ck_messages_edited_after_sent  CHECK (edited_at >= created_at),
-    CONSTRAINT ck_messages_deleted_after_sent CHECK (deleted_at >= created_at),
-    CONSTRAINT ck_messages_read_after_sent    CHECK (read_at >= created_at)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
-
--- notifications: in-app notifications. The text is built by the app, not stored.
--- new_message links a conversation; every other type links an appointment.
-CREATE TABLE notifications (
-    notification_id  INT         NOT NULL AUTO_INCREMENT,
-    user_id          INT         NOT NULL,
-    type             VARCHAR(25) COLLATE utf8mb4_0900_bin NOT NULL,
-    appointment_id   INT         NULL,
-    conversation_id  INT         NULL,
-    created_at       DATETIME    NOT NULL DEFAULT (UTC_TIMESTAMP()),
-    read_at          DATETIME    NULL,
-    PRIMARY KEY (notification_id),
-    KEY ix_notifications_user_time (user_id, created_at),
-    KEY ix_notifications_appointment (appointment_id),
-    KEY ix_notifications_conversation (conversation_id),
-    CONSTRAINT fk_notifications_user FOREIGN KEY (user_id)
-        REFERENCES users (user_id) ON DELETE CASCADE ON UPDATE RESTRICT,
-    CONSTRAINT fk_notifications_appointment FOREIGN KEY (appointment_id)
-        REFERENCES appointments (appointment_id) ON DELETE CASCADE ON UPDATE RESTRICT,
-    CONSTRAINT fk_notifications_conversation FOREIGN KEY (conversation_id)
-        REFERENCES conversations (conversation_id) ON DELETE CASCADE ON UPDATE RESTRICT,
-    CONSTRAINT ck_notifications_type CHECK (type IN ('appointment_requested', 'appointment_approved',
-                                                     'appointment_declined', 'appointment_cancelled',
-                                                     'appointment_moved', 'slot_freed',
-                                                     'time_proposed', 'proposal_accepted',
-                                                     'proposal_declined', 'new_message')),
-    CONSTRAINT ck_notifications_reference CHECK (
-        (type = 'new_message' AND conversation_id IS NOT NULL AND appointment_id IS NULL)
-        OR (type <> 'new_message' AND appointment_id IS NOT NULL AND conversation_id IS NULL)),
-    CONSTRAINT ck_notifications_read_after_created CHECK (read_at >= created_at)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
-
 -- contact_messages: messages sent from Help and contact. user_id is set when the
 -- sender was signed in. handled_at NULL = still open.
 CREATE TABLE contact_messages (
@@ -492,41 +381,14 @@ BEGIN
     END IF;
 END$$
 
--- A reply quotes a message of its own conversation.
-CREATE TRIGGER trg_messages_reply_same_conversation_insert
-BEFORE INSERT ON messages
-FOR EACH ROW
-BEGIN
-    IF NEW.reply_to_id IS NOT NULL AND NOT EXISTS (
-        SELECT 1 FROM messages AS m
-        WHERE m.message_id = NEW.reply_to_id AND m.conversation_id = NEW.conversation_id
-    ) THEN
-        SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'REPLY_ELSEWHERE: a reply quotes a message of its own conversation';
-    END IF;
-END$$
-
-CREATE TRIGGER trg_messages_reply_same_conversation_update
-BEFORE UPDATE ON messages
-FOR EACH ROW
-BEGIN
-    IF NEW.reply_to_id IS NOT NULL AND NOT EXISTS (
-        SELECT 1 FROM messages AS m
-        WHERE m.message_id = NEW.reply_to_id AND m.conversation_id = NEW.conversation_id
-    ) THEN
-        SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'REPLY_ELSEWHERE: a reply quotes a message of its own conversation';
-    END IF;
-END$$
-
--- A skipped date has exactly one parent (block, period or closure).
+-- A skipped date has exactly one parent (block or period).
 CREATE TRIGGER trg_skipped_dates_one_parent_insert
 BEFORE INSERT ON skipped_dates
 FOR EACH ROW
 BEGIN
-    IF (NEW.block_id IS NOT NULL) + (NEW.period_id IS NOT NULL) + (NEW.closure_id IS NOT NULL) <> 1 THEN
+    IF (NEW.block_id IS NOT NULL) + (NEW.period_id IS NOT NULL) <> 1 THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'SKIP_PARENT: a skipped date needs exactly one block, period or closure';
+            SET MESSAGE_TEXT = 'SKIP_PARENT: a skipped date needs exactly one block or period';
     END IF;
 END$$
 
@@ -534,9 +396,9 @@ CREATE TRIGGER trg_skipped_dates_one_parent_update
 BEFORE UPDATE ON skipped_dates
 FOR EACH ROW
 BEGIN
-    IF (NEW.block_id IS NOT NULL) + (NEW.period_id IS NOT NULL) + (NEW.closure_id IS NOT NULL) <> 1 THEN
+    IF (NEW.block_id IS NOT NULL) + (NEW.period_id IS NOT NULL) <> 1 THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'SKIP_PARENT: a skipped date needs exactly one block, period or closure';
+            SET MESSAGE_TEXT = 'SKIP_PARENT: a skipped date needs exactly one block or period';
     END IF;
 END$$
 

@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 
-from app.models import Appointment, BookingPeriod, Notification
+from app.models import Appointment, BookingPeriod
 from app.services import booking
 from tests.conftest import HUDA, KHALID, LAMA, MAHA, NORA, OMAR, REEM, SAAD, YOUSEF
 
@@ -38,8 +38,6 @@ def test_student_books_a_free_slot_and_the_professor_is_notified(client, auth, d
         "2026-10-11T07:30:00Z",
     )
     assert body["cancel_deadline"] == "2026-10-11T06:15:00Z"
-    note = db.scalar(select(Notification).where(Notification.appointment_id == body["appointment_id"]))
-    assert (note.user_id, note.type) == (NORA, "appointment_requested")
 
 
 def test_slot_cannot_be_double_booked(client, auth):
@@ -189,15 +187,9 @@ def test_only_students_can_book(client, auth):
 # --- lifecycle ----------------------------------------------------------------
 
 
-def test_professor_approves_a_pending_request_and_the_student_is_notified(client, auth, db):
+def test_professor_approves_a_pending_request(client, auth):
     response = client.post(f"{BOOK}/8/approve", headers=auth(HUDA))
     assert response.status_code == 200 and response.json()["status"] == "approved"
-    note = db.scalar(
-        select(Notification).where(
-            Notification.appointment_id == 8, Notification.type == "appointment_approved"
-        )
-    )
-    assert note.user_id == MAHA
 
 
 def test_professor_declines_a_pending_request(client, auth):
@@ -233,14 +225,8 @@ def test_cancellation_closes_inside_the_last_hour(client, auth, clock):
     assert (response.status_code, code(response)) == (409, "CANCEL_WINDOW_CLOSED")
 
 
-def test_professor_cancelling_notifies_the_student(client, auth, db):
-    client.post(f"{BOOK}/9/cancel", headers=auth(REEM))
-    note = db.scalar(
-        select(Notification).where(
-            Notification.appointment_id == 9, Notification.type == "appointment_cancelled"
-        )
-    )
-    assert note.user_id == 15
+def test_professor_can_cancel_an_approved_appointment(client, auth):
+    assert client.post(f"{BOOK}/9/cancel", headers=auth(REEM)).json()["status"] == "cancelled"
 
 
 def test_completed_and_no_show_only_after_the_start(client, auth, clock):
@@ -274,29 +260,15 @@ def test_professors_see_only_their_own_appointments_and_can_filter_by_status(cli
     assert [a["appointment_id"] for a in page["items"]] == [7]
 
 
-# --- time freed before mine, and moving earlier ----------------------------------
+# --- moving earlier ----------------------------------------------------------------
 
 
-def notifications_of(db, user_id, kind):
-    return db.scalars(
-        select(Notification).where(Notification.user_id == user_id, Notification.type == kind)
-    ).all()
-
-
-def test_cancelling_tells_the_next_student_who_moves_earlier_and_stays_approved(client, auth, db):
+def test_a_student_moves_earlier_into_freed_time_and_stays_approved(client, auth):
     # Lama books 10:00-10:30 on Sunday, just before Saad's approved 10:30-10:45, then cancels.
     lama = book(client, auth(LAMA), NORA, "2026-10-11T10:00:00+03:00", minutes=30).json()
     assert client.get(f"{BOOK}/6/earlier-starts", headers=auth(SAAD)).json()["starts"] == []
     client.post(f"{BOOK}/{lama['appointment_id']}/cancel", headers=auth(LAMA))
 
-    [freed] = notifications_of(db, SAAD, "slot_freed")
-    assert freed.appointment_id == 6
-    listed = client.get("/api/v1/notifications", headers=auth(SAAD)).json()["items"][0]
-    assert (listed["type"], listed["actor"]["user_id"], listed["starts_at"]) == (
-        "slot_freed",
-        NORA,
-        "2026-10-11T07:30:00Z",
-    )
     starts = client.get(f"{BOOK}/6/earlier-starts", headers=auth(SAAD)).json()["starts"]
     # 15 minutes fit from 10:00 to 10:25 (his own old time is no obstacle).
     assert starts == [f"2026-10-11T07:{m:02d}:00Z" for m in (0, 5, 10, 15, 20, 25)]
@@ -309,21 +281,6 @@ def test_cancelling_tells_the_next_student_who_moves_earlier_and_stays_approved(
         "2026-10-11T07:00:00Z",
         "2026-10-11T07:15:00Z",
     )
-    db.expire_all()
-    assert notifications_of(db, SAAD, "slot_freed")[0].read_at is not None  # acted on
-    [told] = notifications_of(db, NORA, "appointment_moved")
-    assert told.appointment_id == 6
-
-
-def test_no_notice_when_nobody_can_use_the_freed_time(client, auth, db):
-    # Cancelling the last appointment of the day frees time before nobody.
-    lama = book(client, auth(LAMA), NORA, "2026-10-11T11:00:00+03:00", minutes=30).json()
-    client.post(f"{BOOK}/{lama['appointment_id']}/cancel", headers=auth(LAMA))
-    # Saad cancelling his own booking just before his next one does not notify him.
-    assert client.post(f"{BOOK}/7/cancel", headers=auth(SAAD)).status_code == 200  # stay under the limit
-    own = book(client, auth(SAAD), NORA, "2026-10-11T10:00:00+03:00", minutes=30).json()
-    client.post(f"{BOOK}/{own['appointment_id']}/cancel", headers=auth(SAAD))
-    assert notifications_of(db, SAAD, "slot_freed") == []
 
 
 def test_moving_is_only_earlier_the_same_day_and_never_onto_another_booking(client, auth):

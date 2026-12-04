@@ -125,6 +125,3 @@ def test_a_students_photo_is_for_them_professors_and_admins(client, auth):
     # Another student gets the same answer as for a photo that does not exist.
     assert error(client.get(url, headers=auth(LAMA))) == (404, "NOT_FOUND")
     assert client.get(url).status_code == 401
-    # A conversation shows the student's photo time to the professor.
-    opened = client.post("/api/v1/conversations", json={"student_id": SAAD}, headers=auth(NORA)).json()
-    assert opened["other"]["photo_updated_at"] == "2026-10-05T07:00:00Z"

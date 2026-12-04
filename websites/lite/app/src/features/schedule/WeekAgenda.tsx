@@ -30,7 +30,7 @@ import { useLayout } from '@/lib/layout';
 import { spokenList } from '@/lib/names';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radii, space } from '@/theme/tokens';
-import { DAY, dayParts, span, weekMinute, type DatedRange, type WeekRange } from './week';
+import { DAY, dayPart, span, weekMinute, type DatedRange, type WeekRange } from './week';
 
 export interface AgendaItem {
   key: string;
@@ -49,8 +49,6 @@ export interface AgendaItem {
 interface WeekAgendaProps {
   days: number[];
   items: AgendaItem[];
-  /** Ranges may run past midnight (closed message hours). */
-  overnight?: boolean;
   /** Draw the week strip above the list on phones and tablets. */
   overview?: boolean;
 }
@@ -82,7 +80,7 @@ function repeatNote(item: AgendaItem, today: string, t: TFunction): string | nul
   return shown.length ? spokenList(shown, t) : null;
 }
 
-export function WeekAgenda({ days, items, overnight = false, overview = false }: WeekAgendaProps) {
+export function WeekAgenda({ days, items, overview = false }: WeekAgendaProps) {
   const { t } = useTranslation();
   const desktop = useLayout() === 'desktop';
   const now = useNow(60_000);
@@ -98,15 +96,13 @@ export function WeekAgenda({ days, items, overnight = false, overview = false }:
         `${b.range.on_date}${b.range.start_time}`,
       ),
     );
-  const parts = weekly.flatMap((item) =>
-    dayParts(item.range as WeekRange, overnight).map((part) => ({ ...part, item })),
-  );
+  const parts = weekly.map((item) => ({ ...dayPart(item.range as WeekRange), item }));
   // The hours shown: whole hours around everything, or a working day when there is nothing.
   const first = parts.length ? Math.floor(Math.min(...parts.map((p) => p.from)) / 60) * 60 : 8 * 60;
   const last = parts.length ? Math.ceil(Math.max(...parts.map((p) => p.to)) / 60) * 60 : 17 * 60;
   const window = { first, last };
 
-  const datedList = dated.length ? <DatedList items={dated} overnight={overnight} /> : null;
+  const datedList = dated.length ? <DatedList items={dated} /> : null;
   if (desktop)
     return (
       <View style={styles.list}>
@@ -119,14 +115,14 @@ export function WeekAgenda({ days, items, overnight = false, overview = false }:
       {overview && weekly.length > 0 ? (
         <WeekStrip days={days} parts={parts} today={today} window={window} />
       ) : null}
-      <DayList days={days} items={weekly} overnight={overnight} today={today} />
+      <DayList days={days} items={weekly} today={today} />
       {datedList}
     </View>
   );
 }
 
 /** Rows on one date, by date. */
-function DatedList({ items, overnight }: { items: AgendaItem[]; overnight: boolean }) {
+function DatedList({ items }: { items: AgendaItem[] }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   return (
@@ -135,7 +131,7 @@ function DatedList({ items, overnight }: { items: AgendaItem[]; overnight: boole
         {t('schedule.once_heading')}
       </Text>
       {items.map((item) => {
-        const { start, length } = span(item.range, overnight);
+        const { start, length } = span(item.range);
         return (
           <View key={item.key} style={styles.section}>
             <Text variant="label" weight="semibold">
@@ -157,17 +153,7 @@ type Part = { day: number; from: number; to: number; item: AgendaItem };
 type Window = { first: number; last: number };
 
 /** Phones and tablets: a section per day; consecutive empty days share one line. */
-function DayList({
-  days,
-  items,
-  overnight,
-  today,
-}: {
-  days: number[];
-  items: AgendaItem[];
-  overnight: boolean;
-  today: number;
-}) {
+function DayList({ days, items, today }: { days: number[]; items: AgendaItem[]; today: number }) {
   const { t } = useTranslation();
   const byDay = (day: number) =>
     items
@@ -195,7 +181,6 @@ function DayList({
             key={run.days[0]}
             day={run.days[0]!}
             items={byDay(run.days[0]!)}
-            overnight={overnight}
             isToday={run.days[0] === today}
           />
         ),
@@ -207,17 +192,15 @@ function DayList({
 function DaySection({
   day,
   items,
-  overnight,
   isToday,
 }: {
   day: number;
   items: AgendaItem[];
-  overnight: boolean;
   isToday: boolean;
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const spans = items.map((item) => span(item.range, overnight));
+  const spans = items.map((item) => span(item.range));
   const total = spans.reduce((sum, s) => sum + s.length, 0);
   return (
     <View style={styles.section}>
@@ -237,7 +220,7 @@ function DaySection({
         {items.map((item, index) => {
           const here = spans[index]!;
           const next = spans[index + 1];
-          const gap = next && !overnight ? next.start - (here.start + here.length) : 0;
+          const gap = next ? next.start - (here.start + here.length) : 0;
           return (
             <Fragment key={item.key}>
               <AgendaRow item={item} start={here.start} length={here.length} />
@@ -260,17 +243,9 @@ function AgendaRow({ item, start, length }: { item: AgendaItem; start: number; l
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const Chevron = i18n.language === 'ar' ? ChevronLeft : ChevronRight;
-  const wholeDay = length === DAY;
   const startText = clockText(timeOfDay(start), t);
-  // A range that ends exactly at midnight says so instead of "12:00 AM".
-  const endText =
-    start + length === DAY ? t('schedule.midnight') : clockText(timeOfDay(start + length), t);
-  const nextDay = start + length > DAY;
-  const times = wholeDay
-    ? t('schedule.whole_day')
-    : nextDay
-      ? t('schedule.range_overnight', { start: startText, end: endText })
-      : t('schedule.range_line', { start: startText, end: endText });
+  const endText = clockText(timeOfDay(start + length), t);
+  const times = t('schedule.range_line', { start: startText, end: endText });
   const name = item.label ? `${item.title} (${item.label})` : item.title;
   return (
     <Pressable
@@ -280,12 +255,10 @@ function AgendaRow({ item, start, length }: { item: AgendaItem; start: number; l
       style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.line : undefined }]}
     >
       <View style={styles.times}>
-        <Text weight="semibold">{wholeDay ? t('schedule.whole_day') : startText}</Text>
-        {wholeDay ? null : (
-          <Text variant="caption" color="muted">
-            {nextDay ? t('schedule.end_next_day', { time: endText }) : endText}
-          </Text>
-        )}
+        <Text weight="semibold">{startText}</Text>
+        <Text variant="caption" color="muted">
+          {endText}
+        </Text>
       </View>
       <Rail color={item.color} pattern={item.pattern} />
       <View style={styles.body}>

@@ -41,20 +41,6 @@ def client_address(request: Request) -> str:
     return host
 
 
-def public_origin(request: Request, configured: str) -> str:
-    """The address a link in an email should use. Through the Cloudflare quick tunnel it is the
-    link's own address, trusted only when the request really came from cloudflared on this
-    computer and names a trycloudflare.com host (Cloudflare routes by that name, so a visitor
-    cannot change it). Otherwise the configured PUBLIC_URL, which is the Funnel address when
-    the link is Tailscale's: a Host header from anywhere else could be forged to send someone a
-    link to another site."""
-    host = request.headers.get("host", "")
-    local = request.client is not None and request.client.host in LOOPBACK
-    if CLOUDFLARE_CLIENT_HEADER in request.headers and local and host.endswith(".trycloudflare.com"):
-        return f"https://{host}"
-    return configured.rstrip("/")
-
-
 def is_https(request: Request) -> bool:
     """True when the browser used HTTPS, also behind either link (both forward plain HTTP)."""
     return request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"

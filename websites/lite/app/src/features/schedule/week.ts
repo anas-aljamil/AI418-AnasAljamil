@@ -1,8 +1,8 @@
 /**
  * Times as minutes of the Riyadh week (0 = Sunday 00:00), for the schedule views: what is going
- * on now, what comes next, and how a range that runs past midnight splits over two days. Rows
- * are weekly or dated with skipped dates (lib/dates.ts), so "now" and "next" look at the
- * actual dates from yesterday to a week ahead; minutes past Saturday night keep counting.
+ * on now and what comes next. Rows are weekly or dated with skipped dates (lib/dates.ts), so
+ * "now" and "next" look at the actual dates from today to a week ahead; minutes past Saturday
+ * night keep counting. Every row ends on the day it starts.
  */
 import type { Repeats } from '@/api/types';
 import { addDays, occursOn, todayKey, weekdayOf } from '@/lib/dates';
@@ -28,30 +28,28 @@ export function weekMinute(now: Date): number {
   return riyadh.getUTCDay() * DAY + minutesOfDay(now);
 }
 
-/** Start and length in minutes; an end at or before the start runs into the next day. */
-export function span(
-  range: Pick<WeekRange, 'start_time' | 'end_time'>,
-  overnight: boolean,
-): { start: number; length: number } {
+/** Start and length in minutes. */
+export function span(range: Pick<WeekRange, 'start_time' | 'end_time'>): {
+  start: number;
+  length: number;
+} {
   const start = minutesOfDay(range.start_time);
-  let length = minutesOfDay(range.end_time) - start;
-  if (overnight && length <= 0) length += DAY;
-  return { start, length };
+  return { start, length: minutesOfDay(range.end_time) - start };
 }
 
 /**
- * Every occurrence from yesterday to a week ahead as [from, to) in minutes from the Sunday of
- * this week (yesterday may be negative), with back-to-back and overlapping ones joined.
+ * Every occurrence from today to a week ahead as [from, to) in minutes from the Sunday of
+ * this week, with back-to-back and overlapping ones joined.
  */
-export function stretches(ranges: DatedRange[], overnight: boolean, now: Date): [number, number][] {
+export function stretches(ranges: DatedRange[], now: Date): [number, number][] {
   const today = todayKey(now);
   const base = weekdayOf(today) * DAY;
   const found: [number, number][] = [];
-  for (let offset = -1; offset <= 7; offset++) {
+  for (let offset = 0; offset <= 7; offset++) {
     const date = addDays(today, offset);
     for (const range of ranges) {
       if (!occursOn(range, date)) continue;
-      const { start, length } = span(range, overnight);
+      const { start, length } = span(range);
       const from = base + offset * DAY + start;
       found.push([from, from + length]);
     }
@@ -78,17 +76,10 @@ export function untilNext(stretched: [number, number][], at: number): number | n
   return ahead.length ? Math.min(...ahead) : null;
 }
 
-/** The parts of a range per day: one, or two when it runs past midnight (end of day, then the next). */
-export function dayParts(
-  range: WeekRange,
-  overnight: boolean,
-): { day: number; from: number; to: number }[] {
-  const { start, length } = span(range, overnight);
-  if (start + length <= DAY) return [{ day: range.day_of_week, from: start, to: start + length }];
-  return [
-    { day: range.day_of_week, from: start, to: DAY },
-    { day: (range.day_of_week + 1) % 7, from: 0, to: start + length - DAY },
-  ];
+/** A range's place in its day. */
+export function dayPart(range: WeekRange): { day: number; from: number; to: number } {
+  const { start, length } = span(range);
+  return { day: range.day_of_week, from: start, to: start + length };
 }
 
 /** Minutes two same-day ranges share. */

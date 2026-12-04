@@ -1,7 +1,6 @@
 /**
- * Booking times and closed message hours (owner decisions 2026-11-07): how a range reads
- * (overnight, until midnight, all day), what holds now, and the sheets that add one: several
- * days at once, a start and a length, each from a menu (2026-11-11).
+ * Booking times (owner decisions 2026-11-07): how a range reads, what holds now, and the sheets
+ * that add one: several days at once, a start and a length, each from a menu (2026-11-11).
  */
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
@@ -38,19 +37,15 @@ async function pickDate(date: string) {
   await fireEvent.press(screen.getByRole('radio', { name: dateText(date, i18n.t.bind(i18n)) }));
 }
 
-it('says how each kind of closed range reads', async () => {
+it('says how a range reads', async () => {
   await renderWithProviders(<></>);
   const t = i18n.t.bind(i18n);
-  const line = (start_time: string, end_time: string) => rangeLine({ start_time, end_time }, t);
-  expect(line('10:00', '12:00')).toBe('10:00 AM–12:00 PM');
-  expect(line('20:00', '08:00')).toBe('8:00 PM to 8:00 AM the next day');
-  expect(line('16:00', '00:00')).toBe('4:00 PM until midnight');
-  expect(line('00:00', '00:00')).toBe('All day');
+  expect(rangeLine({ start_time: '10:00', end_time: '12:00' }, t)).toBe('10:00 AM–12:00 PM');
 });
 
 it('lists booking times by day and warns when there are none', async () => {
   mockApi.mockResolvedValue(page([]));
-  await renderWithProviders(<WeeklyRanges kind="booking-periods" />);
+  await renderWithProviders(<WeeklyRanges />);
   expect(
     await screen.findByText('No booking times yet, so students cannot book you.'),
   ).toBeTruthy();
@@ -64,7 +59,7 @@ it('adds one booking time to the whole working week in a few taps', async () => 
   mockApi.mockImplementation(async (path: string, method = 'GET') =>
     method === 'POST' ? {} : page([]),
   );
-  await renderWithProviders(<WeeklyRanges kind="booking-periods" />);
+  await renderWithProviders(<WeeklyRanges />);
   await fireEvent.press(await screen.findByText('Add booking time'));
   await fireEvent.press(await screen.findByText('Sunday to Thursday'));
   await choose('Start', '9:00 AM');
@@ -85,7 +80,7 @@ it('adds one booking time to the whole working week in a few taps', async () => 
 
 it('keeps the start and moves the end when the length changes, never past the day', async () => {
   mockApi.mockResolvedValue(page([]));
-  await renderWithProviders(<WeeklyRanges kind="booking-periods" />);
+  await renderWithProviders(<WeeklyRanges />);
   await fireEvent.press(await screen.findByText('Add booking time'));
   // The default is 10:00 AM for an hour; 1 hour 15 minutes ends at 11:15 AM.
   await choose('Length', '1 hour 15 minutes, until 11:15 AM');
@@ -105,7 +100,7 @@ it('says which day failed, saves the others and keeps only the failed day', asyn
       throw new ApiError(409, 'BOOKING_PERIOD_OVERLAP', 'overlap');
     return {};
   });
-  await renderWithProviders(<WeeklyRanges kind="booking-periods" />);
+  await renderWithProviders(<WeeklyRanges />);
   await fireEvent.press(await screen.findByText('Add booking time'));
   // The day headings of the list also say "Tuesday"; the sheet's chip comes last.
   await fireEvent.press((await screen.findAllByText('Tuesday')).at(-1)!);
@@ -121,7 +116,7 @@ it('says which day failed, saves the others and keeps only the failed day', asyn
 
 it('asks for a day when none is chosen', async () => {
   mockApi.mockResolvedValue(page([]));
-  await renderWithProviders(<WeeklyRanges kind="booking-periods" />);
+  await renderWithProviders(<WeeklyRanges />);
   await fireEvent.press(await screen.findByText('Add booking time'));
   // The only day chosen (the list's headings also say "Sunday"; the sheet's chip comes last).
   await fireEvent.press((await screen.findAllByText('Sunday')).at(-1)!);
@@ -130,53 +125,7 @@ it('asks for a day when none is chosen', async () => {
   expect(posts('/me/booking-periods')).toHaveLength(0);
 });
 
-it('saves overnight closed hours, which may end before they start', async () => {
-  mockApi.mockImplementation(async (path: string, method = 'GET') => {
-    if (method === 'POST')
-      return { ...weekly, closure_id: 9, day_of_week: 0, start_time: '20:00', end_time: '08:00' };
-    return page([
-      { ...weekly, closure_id: 1, day_of_week: 6, start_time: '00:00', end_time: '00:00' },
-    ]);
-  });
-  await renderWithProviders(<WeeklyRanges kind="chat-closed-hours" />);
-  expect(await screen.findByText('All day')).toBeTruthy(); // Saturday, a day off
-  await fireEvent.press(screen.getByText('Add closed hours'));
-  expect(await screen.findByText('Sunday, 8:00 PM to 8:00 AM the next day')).toBeTruthy();
-  expect(screen.getByText('12 hours, until 8:00 AM the next day')).toBeTruthy();
-  await fireEvent.press(screen.getByText('Save closed hours'));
-  await waitFor(() =>
-    expect(mockApi).toHaveBeenCalledWith('/me/chat-closed-hours', 'POST', {
-      day_of_week: 0,
-      on_date: null,
-      ends_on: null,
-      start_time: '20:00',
-      end_time: '08:00',
-    }),
-  );
-});
-
-it('closes a whole day as an end equal to the start', async () => {
-  mockApi.mockImplementation(async (path: string, method = 'GET') =>
-    method === 'POST' ? {} : page([]),
-  );
-  await renderWithProviders(<WeeklyRanges kind="chat-closed-hours" />);
-  await fireEvent.press(await screen.findByText('Add closed hours'));
-  await choose('Start', '12:00 AM');
-  await choose('Length', 'All day');
-  expect(screen.getByText('Sunday, All day')).toBeTruthy();
-  await fireEvent.press(screen.getByText('Save closed hours'));
-  await waitFor(() =>
-    expect(mockApi).toHaveBeenCalledWith('/me/chat-closed-hours', 'POST', {
-      day_of_week: 0,
-      on_date: null,
-      ends_on: null,
-      start_time: '00:00',
-      end_time: '00:00',
-    }),
-  );
-});
-
-it('says what holds now, across midnight and the end of the week', async () => {
+it('says what holds now', async () => {
   await renderWithProviders(<></>);
   const t = i18n.t.bind(i18n);
   // Monday 2026-10-05, 10:00 in Riyadh.
@@ -185,61 +134,22 @@ it('says what holds now, across midnight and the end of the week', async () => {
     { ...weekly, day_of_week: 1, start_time: '09:00', end_time: '11:00' },
     { ...weekly, day_of_week: 3, start_time: '12:00', end_time: '13:00' },
   ];
-  expect(nowLine('booking-periods', booking, now, t)).toBe(
-    'Students can book now, until 11:00 AM.',
-  );
-  expect(nowLine('booking-periods', booking.slice(1), now, t)).toBe(
-    'Next booking time: Wednesday at 12:00 PM.',
-  );
-  expect(nowLine('booking-periods', [], now, t)).toBe(
-    'No booking times yet, so students cannot book you.',
-  );
-  // Closed from Sunday 8 PM and on Monday morning, back to back: one stretch until noon.
-  const closed = [
-    { ...weekly, day_of_week: 0, start_time: '20:00', end_time: '08:00' },
-    { ...weekly, day_of_week: 1, start_time: '08:00', end_time: '12:00' },
+  expect(nowLine(booking, now, t)).toBe('Students can book now, until 11:00 AM.');
+  expect(nowLine(booking.slice(1), now, t)).toBe('Next booking time: Wednesday at 12:00 PM.');
+  expect(nowLine([], now, t)).toBe('No booking times yet, so students cannot book you.');
+  // Back to back booking times are one stretch.
+  const joined = [
+    { ...weekly, day_of_week: 1, start_time: '09:00', end_time: '10:30' },
+    { ...weekly, day_of_week: 1, start_time: '10:30', end_time: '12:00' },
   ];
-  expect(nowLine('chat-closed-hours', closed, now, t)).toBe(
-    'Messages are closed now, until 12:00 PM.',
-  );
-  // Saturday night into Sunday wraps around the week.
-  const weekend = [{ ...weekly, day_of_week: 6, start_time: '22:00', end_time: '06:00' }];
-  expect(nowLine('chat-closed-hours', weekend, now, t)).toBe(
-    'Messages are open now, until Saturday at 10:00 PM.',
-  );
-  expect(nowLine('chat-closed-hours', weekend, new Date('2026-10-04T01:00:00Z'), t)).toBe(
-    'Messages are closed now, until 6:00 AM.',
-  );
-  expect(nowLine('chat-closed-hours', [], now, t)).toBe('Students can write to you at any time.');
-});
-
-it('saves closed hours on one date, picked on the calendar', async () => {
-  mockApi.mockImplementation(async (path: string, method = 'GET') =>
-    method === 'POST' ? {} : page([]),
-  );
-  await renderWithProviders(<WeeklyRanges kind="chat-closed-hours" />);
-  await fireEvent.press(await screen.findByText('Add closed hours'));
-  await choose('Repeats', 'On one date only');
-  // Today is picked first; the next day is one tap on the calendar.
-  const tomorrow = addDays(todayKey(new Date()), 1);
-  await pickDate(tomorrow);
-  await fireEvent.press(screen.getByText('Save closed hours'));
-  await waitFor(() =>
-    expect(mockApi).toHaveBeenCalledWith('/me/chat-closed-hours', 'POST', {
-      day_of_week: null,
-      on_date: tomorrow,
-      ends_on: null,
-      start_time: '20:00',
-      end_time: '08:00',
-    }),
-  );
+  expect(nowLine(joined, now, t)).toBe('Students can book now, until 12:00 PM.');
 });
 
 it('repeats every week until a last date, and asks for that date first', async () => {
   mockApi.mockImplementation(async (path: string, method = 'GET') =>
     method === 'POST' ? {} : page([]),
   );
-  await renderWithProviders(<WeeklyRanges kind="booking-periods" />);
+  await renderWithProviders(<WeeklyRanges />);
   await fireEvent.press(await screen.findByText('Add booking time'));
   await choose('Repeats', 'Every week until a date');
   await fireEvent.press(screen.getByText('Save booking time'));
@@ -275,7 +185,7 @@ it('leaves out one date of a saved weekly item and brings it back', async () => 
   mockApi.mockImplementation(async (path: string, method = 'GET') =>
     method === 'GET' ? page([row]) : {},
   );
-  await renderWithProviders(<WeeklyRanges kind="booking-periods" />);
+  await renderWithProviders(<WeeklyRanges />);
   await fireEvent.press(await screen.findByRole('button', { name: /^10:00 AM–11:00 AM, / }));
   const t = i18n.t.bind(i18n);
   await fireEvent.press(
@@ -312,7 +222,7 @@ it('counts dated items and left-out dates in what holds now', async () => {
   const now = new Date('2026-10-05T07:00:00Z'); // Monday 10:00 in Riyadh
   const monday = { ...weekly, day_of_week: 1, start_time: '09:00', end_time: '11:00' };
   // The Monday booking time is left out today, so the next one is next Monday.
-  expect(nowLine('booking-periods', [{ ...monday, skipped_dates: ['2026-10-05'] }], now, t)).toBe(
+  expect(nowLine([{ ...monday, skipped_dates: ['2026-10-05'] }], now, t)).toBe(
     'Next booking time: Monday at 9:00 AM.',
   );
   // A dated booking time on Wednesday is the next one.
@@ -323,14 +233,12 @@ it('counts dated items and left-out dates in what holds now', async () => {
     start_time: '13:00',
     end_time: '14:00',
   };
-  expect(nowLine('booking-periods', [once], now, t)).toBe(
-    'Next booking time: Wednesday at 1:00 PM.',
-  );
+  expect(nowLine([once], now, t)).toBe('Next booking time: Wednesday at 1:00 PM.');
   // A dated one in a month is not within the week.
-  expect(nowLine('booking-periods', [{ ...once, on_date: '2026-11-04' }], now, t)).toBe(
+  expect(nowLine([{ ...once, on_date: '2026-11-04' }], now, t)).toBe(
     'No booking times in the next 7 days.',
   );
-  // Weekly closed hours that ended last week no longer count.
+  // A weekly booking time that ended last week no longer counts.
   const ended = { ...monday, ends_on: '2026-09-28' };
-  expect(nowLine('chat-closed-hours', [ended], now, t)).toBe('Messages are open now.');
+  expect(nowLine([ended], now, t)).toBe('No booking times in the next 7 days.');
 });

@@ -6,11 +6,8 @@
  * length that fits, each with its end ("1 hour 30 minutes, until 9:30 AM"). The end follows
  * from the two, so a range can never end before it starts.
  *
- * Values stay "HH:MM" on the 24-hour clock, as the API stores them.
- * - Same-day ranges (timetable, booking times) offer starts from 7 AM to 9:45 PM and end by
- *   11:45 PM.
- * - Overnight ranges (closed message hours) offer every start and may run past midnight, up to
- *   a whole day, which is stored as an end equal to the start.
+ * Values stay "HH:MM" on the 24-hour clock, as the API stores them. Ranges (timetable,
+ * booking times) offer starts from 7 AM to 9:45 PM and end the same day, by 11:45 PM.
  */
 import { StyleSheet, View } from 'react-native';
 import type { TFunction } from 'i18next';
@@ -35,31 +32,26 @@ export interface TimeRange {
 interface TimeRangePickerProps {
   value: TimeRange;
   onChange: (value: TimeRange) => void;
-  /** The range may run past midnight, up to a whole day (closed message hours). */
-  overnight?: boolean;
 }
 
-/** The length of a range in minutes; overnight, an end at or before the start is the next day. */
-export function rangeLength({ start_time, end_time }: TimeRange, overnight: boolean): number {
-  const length = minutesOfDay(end_time) - minutesOfDay(start_time);
-  if (overnight) return length > 0 ? length : length + DAY;
-  return Math.max(STEP, length);
+/** The length of a range in minutes, at least one step. */
+export function rangeLength({ start_time, end_time }: TimeRange): number {
+  return Math.max(STEP, minutesOfDay(end_time) - minutesOfDay(start_time));
 }
 
-/** "2 hours, until 12:00 PM", "12 hours, until 8:00 AM the next day" or "All day". */
+/** "2 hours, until 12:00 PM". */
 export function lengthText(start: number, length: number, t: TFunction): string {
-  if (length === DAY) return t('schedule.whole_day');
-  return t(start + length > DAY ? 'time_picker.until_next_day' : 'time_picker.until', {
+  return t('time_picker.until', {
     length: durationText(length, t),
     end: clockText(timeOfDay(start + length), t),
   });
 }
 
-export function TimeRangePicker({ value, onChange, overnight = false }: TimeRangePickerProps) {
+export function TimeRangePicker({ value, onChange }: TimeRangePickerProps) {
   const { t } = useTranslation();
   const start = minutesOfDay(value.start_time);
-  const length = rangeLength(value, overnight);
-  const maxLength = (from: number) => (overnight ? DAY : LAST_END - from);
+  const length = rangeLength(value);
+  const maxLength = (from: number) => LAST_END - from;
 
   const set = (nextStart: number, nextLength: number) => {
     const fitted = Math.max(STEP, Math.min(nextLength, maxLength(nextStart)));
@@ -69,7 +61,7 @@ export function TimeRangePicker({ value, onChange, overnight = false }: TimeRang
   // A start saved before outside 7 AM-9:45 PM still shows, so the current value is listed.
   const starts: number[] = [];
   for (let at = 0; at < DAY; at += STEP) {
-    const inHours = overnight || (at >= FIRST_WORK_START && at <= LAST_WORK_START);
+    const inHours = at >= FIRST_WORK_START && at <= LAST_WORK_START;
     if (inHours || at === start) starts.push(at);
   }
   const lengths: number[] = [];
