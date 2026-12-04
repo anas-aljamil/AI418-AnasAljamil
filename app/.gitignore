@@ -8,8 +8,6 @@ node_modules/
 dist/
 # a second build for checks, so the build the public link serves is not replaced mid-test
 dist-qa/
-# the lite build (npm run export:lite, src/lib/edition.ts)
-dist-lite/
 web-build/
 expo-env.d.ts
 

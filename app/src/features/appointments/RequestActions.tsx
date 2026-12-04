@@ -2,7 +2,7 @@
  * What a professor can do with one appointment: approve or decline a request; cancel an
  * approved appointment until 1 hour before it starts; suggest another time for a request that
  * has not started (owner requests 2026-11-18, ProposeSheet); mark it completed or no-show once
- * it has started; message the student (not in the lite build, which has no chat). Each button names the student and time for screen
+ * it has started; message the student. Each button names the student and time for screen
  * readers, since several cards show the same labels. Decline and cancel ask first, in a
  * sheet, with room for an optional reason the student will see.
  */
@@ -18,7 +18,6 @@ import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { useToast } from '@/components/Toast';
-import { LITE } from '@/lib/edition';
 import { errorKey } from '@/lib/errors';
 import { fullName } from '@/lib/names';
 import { space, type Language } from '@/theme/tokens';
@@ -39,7 +38,7 @@ export function RequestActions({ appointment, now }: { appointment: Appointment;
   const notStarted = now < new Date(appointment.starts_at);
 
   const openChat = useOpenConversation();
-  const message = LITE ? null : (
+  const message = (
     <Button
       key="message"
       variant="quiet"
@@ -193,7 +192,7 @@ export function RequestActions({ appointment, now }: { appointment: Appointment;
       </View>
     );
   }
-  return message ? <View style={styles.row}>{message}</View> : null;
+  return <View style={styles.row}>{message}</View>;
 }
 
 const styles = StyleSheet.create({

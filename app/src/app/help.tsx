@@ -16,7 +16,6 @@ import { Button } from '@/components/Button';
 import { ContactForm } from '@/features/account/ContactForm';
 import { IconButton } from '@/components/Surfaces';
 import { Text } from '@/components/Text';
-import { liteKey } from '@/lib/edition';
 import { useColumn } from '@/lib/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
@@ -54,7 +53,7 @@ export default function HelpScreen() {
           <Text variant="title" role="heading">
             {t('help.about_title')}
           </Text>
-          <Text>{t(liteKey('help.about_body'))}</Text>
+          <Text>{t('help.about_body')}</Text>
         </View>
 
         <View style={styles.section}>
@@ -64,8 +63,7 @@ export default function HelpScreen() {
           {QUESTIONS.map((n) => (
             <View key={n} style={[styles.question, { borderTopColor: colors.line }]}>
               <Text weight="semibold">{t(`help.q${n}`)}</Text>
-              {/* The lite build has no emailed link for a forgotten password (lib/edition.ts). */}
-              <Text color="muted">{t(n === 4 ? liteKey('help.a4') : `help.a${n}`)}</Text>
+              <Text color="muted">{t(`help.a${n}`)}</Text>
             </View>
           ))}
         </View>

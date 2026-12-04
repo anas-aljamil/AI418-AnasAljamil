@@ -33,8 +33,6 @@ import { useNow } from '@/lib/hooks';
 import { participantName, spokenList } from '@/lib/names';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space, type Language } from '@/theme/tokens';
-import NotFoundScreen from '@/app/+not-found';
-import { LITE } from '@/lib/edition';
 
 /** What happened, as a picture: a message, an appointment that went ahead, one that did not. */
 function iconFor(type: AppNotification['type']): IconComponent {
@@ -44,7 +42,7 @@ function iconFor(type: AppNotification['type']): IconComponent {
   return CalendarClock;
 }
 
-function NotificationsScreen() {
+export default function NotificationsScreen() {
   return (
     <RequireSignIn>
       <Notifications />
@@ -171,9 +169,6 @@ function Notifications() {
     </View>
   );
 }
-
-// Left out of the lite build (lib/edition.ts): the address is not found there.
-export default LITE ? NotFoundScreen : NotificationsScreen;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },

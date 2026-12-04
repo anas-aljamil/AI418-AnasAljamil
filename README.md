@@ -81,7 +81,7 @@ The app finds the backend on the same computer by itself (details and fixes for 
   - Students start at once.
   - A professor's account waits until an admin sets it active.
 
-**Lite version (main features only):** `npm run export:lite` builds a smaller website into `app/dist-lite` with search, professor profiles, booking, appointments, requests, the schedule, the admin area and sign-up, and without chat, notifications, the forgotten-password link, voice commands or next-step tips. It has its own database, `mawjood_lite`, created on its first start. To run the two websites side by side (full on port 8000, lite on 8001), double-click the start files in [websites/](websites/README.md).
+**Mawjood Lite (main features only):** a separate, smaller website in its own folder, [websites/lite](websites/lite/README.md), with its own app, API, database (`mawjood_lite`) and start files. It has search, professor profiles, booking, appointments, requests, the schedule, the admin area and sign-up, and no chat, notifications, forgotten-password link, voice commands or next-step tips. It runs on port 8001, beside this website on port 8000.
 
 Checks:
 ```bash

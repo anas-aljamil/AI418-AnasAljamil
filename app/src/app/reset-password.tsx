@@ -17,12 +17,10 @@ import { TextField } from '@/components/TextField';
 import { AuthFrame } from '@/features/auth/AuthFrame';
 import { errorKey } from '@/lib/errors';
 import { space } from '@/theme/tokens';
-import NotFoundScreen from '@/app/+not-found';
-import { LITE } from '@/lib/edition';
 
 const MIN_PASSWORD = 8;
 
-function ResetPasswordScreen() {
+export default function ResetPasswordScreen() {
   const { t } = useTranslation();
   const { token } = useLocalSearchParams<{ token?: string }>();
   const [password, setPassword] = useState('');
@@ -125,9 +123,6 @@ function ResetPasswordScreen() {
     </AuthFrame>
   );
 }
-
-// Left out of the lite build (lib/edition.ts): the address is not found there.
-export default LITE ? NotFoundScreen : ResetPasswordScreen;
 
 const styles = StyleSheet.create({
   form: { gap: space.md },

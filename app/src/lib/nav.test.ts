@@ -43,22 +43,6 @@ describe('pageTitleKey', () => {
     ['/no-such-page', 'not_found.title'],
   ])('names %s', (path, key) => expect(pageTitleKey(path)).toBe(key));
 
-  it.each([
-    '/messages',
-    '/staff/messages',
-    '/conversations/3',
-    '/notifications',
-    '/forgot-password',
-  ])('calls %s not found in the lite build', (path) =>
-    expect(pageTitleKey(path, true)).toBe('not_found.title'),
-  );
-
-  it('names the kept screens as usual in the lite build', () => {
-    expect(pageTitleKey('/search', true)).toBe('tabs.search');
-    expect(pageTitleKey('/sign-up', true)).toBe('signup.title');
-    expect(pageTitleKey('/admin/overview', true)).toBe('tabs.overview');
-  });
-
   it('leaves the start route and My status alone', () => {
     expect(pageTitleKey('/')).toBeNull();
     expect(pageTitleKey('/staff/status')).toBeNull();
