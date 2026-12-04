@@ -64,9 +64,7 @@
     "assist_read_aloud": "Read answers aloud",
     "assist_tips": "Next-step tips",
     "assist_helper": "Voice uses your browser's own speech recognition. Tips use the status, the timetable and whether you usually book or message first, which is kept only on this device.",
-    "assist_helper_lite": "Voice uses your browser's own speech recognition. Tips use the status and the timetable.",
     "assist_helper_no_voice": "Voice commands need Chrome, Edge or Safari. Tips use the status, the timetable and whether you usually book or message first, which is kept only on this device.",
-    "assist_helper_no_voice_lite": "Voice commands need Chrome, Edge or Safari. Tips use the status and the timetable.",
     "forget_habits": "Forget whether I book or message first",
     "habits_forgotten": "Done. Tips no longer use your past choices."
   },
