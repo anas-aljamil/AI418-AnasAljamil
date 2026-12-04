@@ -26,7 +26,7 @@ import { demoAccounts } from '@/features/auth/demo';
 import { currentLanguage, switchLanguage } from '@/i18n';
 import { errorKey } from '@/lib/errors';
 import { safeNext } from '@/lib/nav';
-import { isUniversityEmail, UNIVERSITY_DOMAIN } from '@/lib/validation';
+import { canSignInWith, UNIVERSITY_DOMAIN } from '@/lib/validation';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
 
@@ -75,8 +75,9 @@ export default function SignInScreen() {
     }
     // Real accounts are at the university domain, so say so without asking the server. Owner
     // decision 2026-11-30: this also stops the fictional seed addresses (university.example)
-    // typed here; the demo buttons call enter() directly. What was typed stays in the field.
-    if (!isUniversityEmail(email.trim().toLowerCase())) {
+    // typed here, except the admin's (2026-12-04), which has no demo button; the demo buttons
+    // call enter() directly. What was typed stays in the field.
+    if (!canSignInWith(email.trim().toLowerCase())) {
       setError(null);
       setStudentHint(false);
       setEmailError(t('signup.email_domain', { domain: UNIVERSITY_DOMAIN }));

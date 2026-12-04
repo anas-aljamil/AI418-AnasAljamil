@@ -128,6 +128,23 @@ describe('sign-in email help (M3 F1, F2)', () => {
     expect(mockSignIn).not.toHaveBeenCalled();
   });
 
+  it("lets the admin's address through, but not the other seed addresses", async () => {
+    mockSignIn.mockResolvedValueOnce({ role: 'admin' });
+    await renderWithProviders(<SignInScreen />, 'en');
+    const email = screen.getByLabelText('University email');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'Admin-Private-1');
+    await fireEvent.changeText(email, 's.almutairi@university.example');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    expect((await screen.findAllByText(DOMAIN_ERROR)).length).toBeGreaterThan(0);
+    expect(mockSignIn).not.toHaveBeenCalled();
+
+    await fireEvent.changeText(email, 'Admin@university.example');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() =>
+      expect(mockSignIn).toHaveBeenCalledWith('Admin@university.example', 'Admin-Private-1'),
+    );
+  });
+
   it('after a refused sign-in, also says how a student email is made', async () => {
     mockSignIn.mockRejectedValueOnce(new ApiError(401, 'INVALID_CREDENTIALS', 'raw server text'));
     await renderWithProviders(<SignInScreen />, 'en');
