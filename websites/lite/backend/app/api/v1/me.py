@@ -182,7 +182,7 @@ def _delete(db: Session, user: User, kind: str, row_id: int) -> Response:
     return Response(status_code=204)
 
 
-def _skip(db: Session, user: User, kind: str, row_id: int, body: SkipIn, now):
+def _skip(db: Session, user: User, kind: str, row_id: int, body: SkipIn):
     """Leave out one date of a weekly row (idempotent)."""
     _, id_name, _, out = KINDS[kind]
     row = _own(db, user, kind, row_id)
@@ -193,7 +193,7 @@ def _skip(db: Session, user: User, kind: str, row_id: int, body: SkipIn, now):
     ):
         raise AppError(422, "SKIP_WRONG_DATE", "That date is not one of its days.")
     if body.skip_date not in row.skipped_dates:
-        db.add(SkippedDate(**{id_name: row_id}, skip_date=body.skip_date, created_at=now))
+        db.add(SkippedDate(**{id_name: row_id}, skip_date=body.skip_date))
         db.commit()
     db.refresh(row)
     return out.model_validate(row)
@@ -258,9 +258,8 @@ def skip_block_date(
     body: SkipIn,
     user: User = Depends(current_professor),
     db: Session = Depends(get_db),
-    clock: Clock = Depends(get_clock),
 ) -> BlockOut:
-    return _skip(db, user, "block", block_id, body, clock.now())
+    return _skip(db, user, "block", block_id, body)
 
 
 @router.delete(
@@ -314,9 +313,8 @@ def skip_period_date(
     body: SkipIn,
     user: User = Depends(current_professor),
     db: Session = Depends(get_db),
-    clock: Clock = Depends(get_clock),
 ) -> PeriodOut:
-    return _skip(db, user, "period", period_id, body, clock.now())
+    return _skip(db, user, "period", period_id, body)
 
 
 @router.delete(
@@ -354,12 +352,11 @@ def pin(
     professor_id: int,
     user: User = Depends(current_student),
     db: Session = Depends(get_db),
-    clock: Clock = Depends(get_clock),
 ) -> Response:
     if not directory.load_professors(db, ids=[professor_id]):
         raise not_found("Professor")
     if db.get(Pin, (user.user_id, professor_id)) is None:
-        db.add(Pin(student_id=user.user_id, professor_id=professor_id, created_at=clock.now()))
+        db.add(Pin(student_id=user.user_id, professor_id=professor_id))
         db.commit()
     return Response(status_code=204)
 

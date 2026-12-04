@@ -1,37 +1,33 @@
--- =============================================================================
--- Mawjood Lite seed data (MySQL 8.0). All people are fictional. The full
--- website's seed without chat, chat closed hours and notifications.
--- Run inside the mawjood_lite database after db/schema.sql.
+-- Mawjood Lite seed data (MySQL 8.0). Run after db/schema.sql. All people are fictional.
 -- Password for every account: Mawjood-Demo-2026 (demo only).
--- Dates: the demo week starts Sunday 2026-10-04; past activity is the week
--- before, upcoming appointments the week after. All *_at values are UTC
--- (Riyadh = UTC + 3). scripts/reset_db.py --rebase moves them to this week.
--- =============================================================================
+-- The demo week starts Sunday 2026-10-04: past activity is the week before, upcoming
+-- appointments the week after. *_at values are UTC (Riyadh = UTC + 3);
+-- scripts/reset_db.py --rebase moves them to the current week.
 
 SET NAMES utf8mb4;
 SET time_zone = '+00:00';
 
 -- colleges (3): the university's real three colleges (exception to 5-10 rows).
-INSERT INTO colleges (college_id, code, name_ar, name_en, created_at) VALUES
-    (1, 'CCS', 'كلية علوم الحاسب والأمن السيبراني', 'College of Computer and Cyber Sciences', '2026-08-01 06:00:00'),
-    (2, 'ENG', 'كلية الهندسة',                    'College of Engineering',                 '2026-08-01 06:00:00'),
-    (3, 'CBT', 'كلية إدارة الأعمال والسياحة',       'College of Business and Tourism',        '2026-08-01 06:00:00');
+INSERT INTO colleges (college_id, code, name_ar, name_en) VALUES
+    (1, 'CCS', 'كلية علوم الحاسب والأمن السيبراني', 'College of Computer and Cyber Sciences'),
+    (2, 'ENG', 'كلية الهندسة',                    'College of Engineering'),
+    (3, 'CBT', 'كلية إدارة الأعمال والسياحة',       'College of Business and Tourism');
 
 -- departments (12): the real list (exception to 5-10 rows). 7-12 have nobody yet;
 -- BM has a student but no professor.
-INSERT INTO departments (department_id, college_id, code, name_ar, name_en, created_at) VALUES
-    (1,  1, 'SE',   'هندسة البرمجيات',                'Software Engineering',                  '2026-08-01 06:00:00'),
-    (2,  1, 'CYB',  'الأمن السيبراني والحوسبة الجنائية', 'Cybersecurity and Forensic Computing',  '2026-08-01 06:00:00'),
-    (3,  1, 'AI',   'الذكاء الاصطناعي',               'Artificial Intelligence',               '2026-08-01 06:00:00'),
-    (4,  2, 'CE',   'الهندسة المدنية',                'Civil Engineering',                     '2026-08-01 06:00:00'),
-    (5,  2, 'EE',   'الهندسة الكهربائية',             'Electrical Engineering',                '2026-08-01 06:00:00'),
-    (6,  3, 'BM',   'إدارة الأعمال',                  'Business Management',                   '2026-08-01 06:00:00'),
-    (7,  2, 'ARCH', 'الهندسة المعمارية',              'Architectural Engineering',             '2026-08-01 06:00:00'),
-    (8,  2, 'ID',   'التصميم الداخلي',                'Interior Design',                       '2026-08-01 06:00:00'),
-    (9,  3, 'ACC',  'المحاسبة',                       'Accounting',                            '2026-08-01 06:00:00'),
-    (10, 3, 'FIN',  'المالية',                        'Finance',                               '2026-08-01 06:00:00'),
-    (11, 3, 'MKT',  'التسويق',                        'Marketing',                             '2026-08-01 06:00:00'),
-    (12, 3, 'IHM',  'إدارة الضيافة الدولية',          'International Hospitality Management',  '2026-08-01 06:00:00');
+INSERT INTO departments (department_id, college_id, code, name_ar, name_en) VALUES
+    (1,  1, 'SE',   'هندسة البرمجيات',                'Software Engineering'),
+    (2,  1, 'CYB',  'الأمن السيبراني والحوسبة الجنائية', 'Cybersecurity and Forensic Computing'),
+    (3,  1, 'AI',   'الذكاء الاصطناعي',               'Artificial Intelligence'),
+    (4,  2, 'CE',   'الهندسة المدنية',                'Civil Engineering'),
+    (5,  2, 'EE',   'الهندسة الكهربائية',             'Electrical Engineering'),
+    (6,  3, 'BM',   'إدارة الأعمال',                  'Business Management'),
+    (7,  2, 'ARCH', 'الهندسة المعمارية',              'Architectural Engineering'),
+    (8,  2, 'ID',   'التصميم الداخلي',                'Interior Design'),
+    (9,  3, 'ACC',  'المحاسبة',                       'Accounting'),
+    (10, 3, 'FIN',  'المالية',                        'Finance'),
+    (11, 3, 'MKT',  'التسويق',                        'Marketing'),
+    (12, 3, 'IHM',  'إدارة الضيافة الدولية',          'International Hospitality Management');
 
 -- users (16): professors 1-8, students 9-15, admin 16. User 13 is deactivated.
 INSERT INTO users (user_id, email, password_hash, role, full_name_ar, full_name_en,
@@ -54,15 +50,15 @@ INSERT INTO users (user_id, email, password_hash, role, full_name_ar, full_name_
     (16, 'admin@university.example',        '$argon2id$v=19$m=65536,t=3,p=4$Bg65xv6QMX4IglPnRqaq0g$+N/S0XtuiVZYCEacw5RXy52pgt0UYHRvpMj70b7IBAk', 'admin',     'سلمى الراشد',    'Salma Al-Rashid',   'ar', TRUE,  '2026-08-01 06:00:00', '2026-08-01 06:00:00');
 
 -- offices (8): office 6 is shared by professors 6 and 7; office 7 is empty.
-INSERT INTO offices (office_id, building_code, floor, room_number, created_at) VALUES
-    (1, 'A', 2, '214', '2026-08-01 06:00:00'),
-    (2, 'A', 2, '218', '2026-08-01 06:00:00'),
-    (3, 'A', 3, '305', '2026-08-01 06:00:00'),
-    (4, 'B', 1, '112', '2026-08-01 06:00:00'),
-    (5, 'B', 1, '118', '2026-08-01 06:00:00'),
-    (6, 'C', 2, '207', '2026-08-01 06:00:00'),
-    (7, 'C', 4, '410', '2026-08-01 06:00:00'),
-    (8, 'B', 2, '221', '2026-08-01 06:00:00');
+INSERT INTO offices (office_id, building_code, floor, room_number) VALUES
+    (1, 'A', 2, '214'),
+    (2, 'A', 2, '218'),
+    (3, 'A', 3, '305'),
+    (4, 'B', 1, '112'),
+    (5, 'B', 1, '118'),
+    (6, 'C', 2, '207'),
+    (7, 'C', 4, '410'),
+    (8, 'B', 2, '221');
 
 -- students (7): role is filled in by the schema. Student 15 (Business) books a
 -- Civil Engineering professor.
@@ -165,12 +161,12 @@ INSERT INTO booking_periods (period_id, professor_id, on_date, start_time, end_t
     (22, 3, '2026-10-07', '13:00', '14:00');
 
 -- skipped_dates (5): all from 18 October on, so the demo weeks are unchanged.
-INSERT INTO skipped_dates (skip_id, block_id, period_id, skip_date, created_at) VALUES
-    (1, 2,    NULL, '2026-10-18', '2026-10-04 08:00:00'),
-    (2, NULL, 1,    '2026-10-18', '2026-10-04 08:00:00'),
-    (3, 26,   NULL, '2026-10-19', '2026-10-05 06:30:00'),
-    (4, NULL, 15,   '2026-10-19', '2026-10-05 06:30:00'),
-    (5, 14,   NULL, '2026-10-25', '2026-10-05 09:00:00');
+INSERT INTO skipped_dates (skip_id, block_id, period_id, skip_date) VALUES
+    (1, 2,    NULL, '2026-10-18'),
+    (2, NULL, 1,    '2026-10-18'),
+    (3, 26,   NULL, '2026-10-19'),
+    (4, NULL, 15,   '2026-10-19'),
+    (5, 14,   NULL, '2026-10-25');
 
 -- status_overrides (8): last week's manual updates, all expired by the demo week.
 INSERT INTO status_overrides (override_id, professor_id, status, note, created_at, expires_at) VALUES
@@ -200,15 +196,15 @@ INSERT INTO appointments (appointment_id, student_id, professor_id, starts_at, e
     (10, 11, 4, '2026-10-13 10:30:00', '2026-10-13 11:00:00', 'pending',   'other',       'Feedback on my project proposal', '2026-10-01 19:15:00', '2026-10-01 19:15:00', NULL, NULL, '2026-10-15 07:00:00', '2026-10-15 07:30:00');
 
 -- pins (8): students 12, 13 and 15 have none (empty home screen).
-INSERT INTO pins (student_id, professor_id, created_at) VALUES
-    (9,  1, '2026-09-01 08:00:00'),
-    (9,  2, '2026-09-01 08:01:00'),
-    (9,  6, '2026-09-03 10:30:00'),
-    (10, 1, '2026-09-02 11:00:00'),
-    (10, 3, '2026-09-02 11:02:00'),
-    (11, 4, '2026-09-05 14:20:00'),
-    (11, 5, '2026-09-05 14:21:00'),
-    (14, 5, '2026-09-07 09:00:00');
+INSERT INTO pins (student_id, professor_id) VALUES
+    (9,  1),
+    (9,  2),
+    (9,  6),
+    (10, 1),
+    (10, 3),
+    (11, 4),
+    (11, 5),
+    (14, 5);
 
 -- contact_messages (6): 3 from signed-in users, 3 handled.
 INSERT INTO contact_messages (contact_id, user_id, sender_name, sender_email, topic, body, created_at, handled_at) VALUES

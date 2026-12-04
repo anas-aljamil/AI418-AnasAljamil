@@ -32,7 +32,6 @@ class College(Base):
     code: Mapped[str] = mapped_column(String(10))
     name_ar: Mapped[str] = mapped_column(String(100))
     name_en: Mapped[str] = mapped_column(String(100))
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default="(UTC_TIMESTAMP())")
 
 
 class Department(Base):
@@ -42,7 +41,6 @@ class Department(Base):
     code: Mapped[str] = mapped_column(String(10))
     name_ar: Mapped[str] = mapped_column(String(100))
     name_en: Mapped[str] = mapped_column(String(100))
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default="(UTC_TIMESTAMP())")
     # Always loaded with the department: every department in the API carries its college.
     college: Mapped[College] = relationship(lazy="joined")
 
@@ -64,7 +62,6 @@ class User(Base):
     photo: Mapped[bytes | None] = mapped_column(LargeBinary(16_777_215), deferred=True)
     photo_type: Mapped[str | None] = mapped_column(String(10))
     photo_updated_at: Mapped[datetime | None] = mapped_column(DateTime)
-    # The open "forgot password" link: SHA-256 of its token, and when it stops working.
 
 
 class Office(Base):
@@ -73,7 +70,6 @@ class Office(Base):
     building_code: Mapped[str] = mapped_column(String(10))
     floor: Mapped[int] = mapped_column(Integer, server_default="0")
     room_number: Mapped[str] = mapped_column(String(10))
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default="(UTC_TIMESTAMP())")
 
 
 class Student(Base):
@@ -177,7 +173,6 @@ class SkippedDate(Base):
     block_id: Mapped[int | None] = mapped_column(ForeignKey("schedule_blocks.block_id"))
     period_id: Mapped[int | None] = mapped_column(ForeignKey("booking_periods.period_id"))
     skip_date: Mapped[date] = mapped_column(Date)
-    created_at: Mapped[datetime] = mapped_column(DateTime)
 
 
 class StatusOverride(Base):
@@ -223,7 +218,6 @@ class Pin(Base):
     __tablename__ = "pins"
     student_id: Mapped[int] = mapped_column(ForeignKey("students.student_id"), primary_key=True)
     professor_id: Mapped[int] = mapped_column(ForeignKey("professors.professor_id"), primary_key=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime)
 
 
 class ContactMessage(Base):
