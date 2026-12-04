@@ -31,6 +31,7 @@ import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
 import { Band, Corridor, CorridorDoor } from '@/components/Corridor';
 import { NotificationBell } from '@/components/NotificationBell';
+import { LITE } from '@/lib/edition';
 import { SkeletonRow } from '@/components/Placeholders';
 import { ProfessorRow } from '@/components/ProfessorRow';
 import { Text } from '@/components/Text';
@@ -163,9 +164,12 @@ export default function HomeScreen() {
       <View style={[styles.bandInner, desktop ? null : column]}>
         <AppBar onBand>
           <View style={styles.barEnd}>
-            {/* Ask by voice (M3 conversational layer); hidden where the browser cannot listen. */}
-            <VoiceAssistant onBand onTypeInstead={() => searchRef.current?.focus()} />
-            <NotificationBell onBand />
+            {/* Ask by voice (M3 conversational layer); hidden where the browser cannot listen,
+                and in the lite build. */}
+            {LITE ? null : (
+              <VoiceAssistant onBand onTypeInstead={() => searchRef.current?.focus()} />
+            )}
+            {LITE ? null : <NotificationBell onBand />}
           </View>
         </AppBar>
         {desktop ? (

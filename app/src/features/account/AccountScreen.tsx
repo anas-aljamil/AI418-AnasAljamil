@@ -22,6 +22,7 @@ import { useToast } from '@/components/Toast';
 import { forgetHabits } from '@/features/adaptive/habits';
 import { useSpeechSupported } from '@/features/voice/useSpeech';
 import { switchLanguage } from '@/i18n';
+import { LITE } from '@/lib/edition';
 import { departmentName, fullName } from '@/lib/names';
 import { PasswordSheet, ProfileSheet, StudySheet } from './AccountSheets';
 import { TEXT_SIZES, useSettings, type TextSize } from '@/settings/SettingsProvider';
@@ -191,7 +192,8 @@ export function AccountScreen() {
         </Text>
       </View>
 
-      {user.role !== 'admin' ? (
+      {/* The lite build has no notifications to choose from. */}
+      {user.role !== 'admin' && !LITE ? (
         <View style={styles.section}>
           <Text variant="label" role="heading">
             {t('settings.notifications')}
@@ -213,8 +215,9 @@ export function AccountScreen() {
       ) : null}
 
       {/* The two M3 AI layers, students only: each can be turned off, and the learned habits
-          forgotten. */}
-      {user.student ? (
+          forgotten. The lite build leaves the section out (owner request 2026-12-04): voice
+          and tips stay on, as by default. */}
+      {user.student && !LITE ? (
         <View style={styles.section}>
           <Text variant="label" role="heading">
             {t('settings.assist')}

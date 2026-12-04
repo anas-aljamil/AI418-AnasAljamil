@@ -44,6 +44,7 @@ import {
 } from '@/features/schedule/WhenPicker';
 import { WeeklyRanges } from '@/features/schedule/WeeklyRanges';
 import { BLOCK_KINDS, BLOCK_PATTERN, BLOCK_STATUS, blockKindKey } from '@/lib/blocks';
+import { LITE } from '@/lib/edition';
 import { errorKey } from '@/lib/errors';
 import { clockText, daysText } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -51,7 +52,8 @@ import { space } from '@/theme/tokens';
 
 const DAYS = [0, 1, 2, 3, 4];
 type ScheduleView = 'timetable' | 'booking' | 'chat';
-const VIEWS: ScheduleView[] = ['timetable', 'booking', 'chat'];
+// The lite build has no chat, so no message hours to set.
+const VIEWS: ScheduleView[] = LITE ? ['timetable', 'booking'] : ['timetable', 'booking', 'chat'];
 const EMPTY: BlockInput = {
   kind: 'office_hours',
   day_of_week: 0,
