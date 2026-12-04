@@ -81,11 +81,9 @@ def list_departments(
 
 
 @router.post("/departments", response_model=DepartmentOut, status_code=201)
-def create_department(
-    body: DepartmentIn, db: Session = Depends(get_db), clock: Clock = Depends(get_clock)
-) -> DepartmentOut:
+def create_department(body: DepartmentIn, db: Session = Depends(get_db)) -> DepartmentOut:
     accounts.ensure_college_exists(db, body.college_id)
-    department = Department(**body.model_dump(), created_at=clock.now())
+    department = Department(**body.model_dump())
     db.add(department)
     db.commit()
     db.refresh(department)
@@ -123,10 +121,8 @@ def list_offices(page: PageParams = Depends(page_params), db: Session = Depends(
 
 
 @router.post("/offices", response_model=OfficeOut, status_code=201)
-def create_office(
-    body: OfficeIn, db: Session = Depends(get_db), clock: Clock = Depends(get_clock)
-) -> OfficeOut:
-    office = Office(**body.model_dump(), created_at=clock.now())
+def create_office(body: OfficeIn, db: Session = Depends(get_db)) -> OfficeOut:
+    office = Office(**body.model_dump())
     db.add(office)
     db.commit()
     return OfficeOut.model_validate(office)
