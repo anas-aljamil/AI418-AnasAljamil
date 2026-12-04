@@ -10,6 +10,7 @@ Usage:
     python3 scripts/public_link.py --port 8001    # another port, e.g. the lite version beside the
                                                   # full one (websites/README.md)
     python3 scripts/public_link.py --db NAME  # the API uses database NAME instead of DB_NAME
+    python3 scripts/public_link.py --lite --port 8001 --tailscale    # lite's fixed link, :8443
 
 What it does (docs/run-on-phone.md, Sections 3b and 3c):
 1. rebuilds app/dist (with --lite: app/dist-lite, npm run export:lite) when any app source file
@@ -21,7 +22,8 @@ What it does (docs/run-on-phone.md, Sections 3b and 3c):
 3. starts a Cloudflare quick tunnel (cloudflared, free, no account) over HTTP/2, because many
    networks block its default QUIC (UDP), and prints the https://....trycloudflare.com link;
    with --tailscale, Tailscale Funnel instead (free account, the same https://....ts.net
-   address every time).
+   address every time; the lite version at https://....ts.net:8443, --https-port, so both
+   websites can have their fixed link at once).
 Ctrl+C stops what this script started. MySQL must already be running.
 """
 
@@ -47,6 +49,9 @@ APP, BACKEND = ROOT / "app", ROOT / "backend"
 BUILDS = {False: ("dist", "export:web"), True: ("dist-lite", "export:lite")}
 # The lite website keeps its own data (owner request 2026-12-04), apart from DB_NAME's.
 LITE_DATABASE = "mawjood_lite"
+# Tailscale Funnel publishes only these ports; the lite website takes the second one.
+FUNNEL_PORTS = (443, 8443, 10000)
+LITE_FUNNEL_PORT = 8443
 # Everything the browser build is made from; a newer file means the build is out of date.
 APP_SOURCES = [APP / "src", APP / "public", APP / "assets", APP / "app.json", APP / "package.json"]
 WINDOWS_CLOUDFLARED = Path(r"C:\Program Files (x86)\cloudflared\cloudflared.exe")
@@ -190,11 +195,17 @@ def find_tailscale() -> str:
     )
 
 
-def run_funnel(port: int) -> subprocess.Popen:
-    """Tailscale Funnel prints its fixed https://....ts.net address itself and keeps running."""
-    say("Opening the fixed public link (Tailscale Funnel)...")
-    say("Reset-password emails use PUBLIC_URL in .env: set it to the address below once.")
-    return subprocess.Popen([find_tailscale(), "funnel", str(port)])
+def run_funnel(port: int, https_port: int) -> subprocess.Popen:
+    """Tailscale Funnel prints its fixed https://....ts.net address itself and keeps running.
+
+    Each public port (443, 8443 or 10000, the ones Funnel allows) holds one website, so the
+    full and the lite website can both have a fixed link on the same address.
+    """
+    say(f"Opening the fixed public link (Tailscale Funnel, public port {https_port})...")
+    if https_port == 443:
+        say("Reset-password emails use PUBLIC_URL in .env: set it to the address below once.")
+    command = [find_tailscale(), "funnel", f"--https={https_port}", str(port)]
+    return subprocess.Popen(command)
 
 
 def main() -> None:
@@ -205,6 +216,12 @@ def main() -> None:
     parser.add_argument("--lite", action="store_true", help="the lite version: main features only")
     parser.add_argument("--port", type=int, default=8000, help="the API's port (default 8000)")
     parser.add_argument("--db", help=f"database name (default: DB_NAME; with --lite {LITE_DATABASE})")
+    parser.add_argument(
+        "--https-port",
+        type=int,
+        choices=FUNNEL_PORTS,
+        help="the public port with --tailscale (default 443; with --lite 8443)",
+    )
     args = parser.parse_args()
     port = args.port
     database = args.db or (LITE_DATABASE if args.lite else None)
@@ -233,7 +250,8 @@ def main() -> None:
             if started:
                 started[0].wait()
             return
-        tunnel = run_funnel(port) if args.tailscale else run_tunnel(port)
+        https_port = args.https_port or (LITE_FUNNEL_PORT if args.lite else 443)
+        tunnel = run_funnel(port, https_port) if args.tailscale else run_tunnel(port)
         started.append(tunnel)
         tunnel.wait()
         say("The tunnel stopped; the public link no longer works.")
