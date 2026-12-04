@@ -10,8 +10,6 @@ index and overlap triggers) act as the backstop:
 * cancellation is allowed until 1 hour before the start;
 * transitions: pending -> approved | declined | cancelled;
   approved -> cancelled | completed | no_show (the last two once it has started);
-* a student may move their own pending or approved appointment earlier on the same
-  day, keeping its length and status;
 * a professor may give a reason when declining or cancelling, and may suggest
   another time for a pending or approved request (same length, inside a booking
   time, free); the student accepts it (the appointment moves there and is
@@ -22,16 +20,15 @@ Mawjood Lite has no notifications, so nobody is told about these changes; each s
 sees them on their Appointments or Requests screen.
 """
 
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
-from app.core.clock import local_slot_to_utc, to_riyadh
 from app.core.errors import AppError, forbidden, mysql_error_number, not_found
 from app.models import Appointment, BookingPeriod, Professor, Student, User
-from app.services.slots import DEFAULT_MINUTES, booking_window_end, find_period, free_starts
+from app.services.slots import DEFAULT_MINUTES, booking_window_end, find_period
 
 ACTIVE = ("pending", "approved")
 MAX_ACTIVE_PER_PROFESSOR = 2
@@ -61,30 +58,6 @@ def overlapping_active(
 
 def _periods(db: Session, professor_id: int) -> list[BookingPeriod]:
     return list(db.scalars(select(BookingPeriod).where(BookingPeriod.professor_id == professor_id)).all())
-
-
-def _busy_on(db: Session, professor_id: int, day: date, exclude_id: int) -> list[tuple[datetime, datetime]]:
-    """Active appointments touching a Riyadh day, except one."""
-    day_start = local_slot_to_utc(day, time())
-    rows = db.execute(
-        select(Appointment.starts_at, Appointment.ends_at).where(
-            Appointment.professor_id == professor_id,
-            Appointment.status.in_(ACTIVE),
-            Appointment.appointment_id != exclude_id,
-            Appointment.starts_at < day_start + timedelta(days=1),
-            Appointment.ends_at > day_start,
-        )
-    ).all()
-    return [(start, end) for start, end in rows]
-
-
-def earlier_starts(db: Session, appointment: Appointment, now: datetime) -> list[datetime]:
-    """Free starts earlier the same day where the appointment fits with its length."""
-    day = to_riyadh(appointment.starts_at).date()
-    minutes = int((appointment.ends_at - appointment.starts_at) / timedelta(minutes=1))
-    busy = _busy_on(db, appointment.professor_id, day, appointment.appointment_id)
-    starts = free_starts(_periods(db, appointment.professor_id), day, now, busy, minutes)
-    return [start for start in starts if start < appointment.starts_at]
 
 
 def book(
@@ -204,46 +177,6 @@ def transition(
         appointment.decline_reason = reason
     if new_state == "cancelled" and user.role == "professor":
         appointment.cancel_reason = reason
-    db.commit()
-    return appointment
-
-
-def move_earlier(
-    db: Session, appointment_id: int, starts_at: datetime, user: User, now: datetime
-) -> Appointment:
-    """A student moves their own pending or approved appointment earlier the same day."""
-    appointment = get_for_participant(db, appointment_id, user)
-    if user.user_id != appointment.student_id:
-        raise forbidden("Only the student who booked can move an appointment.")
-    if appointment.status not in ACTIVE:
-        raise AppError(
-            409, "INVALID_TRANSITION", f"An appointment that is {appointment.status} cannot be moved."
-        )
-    same_day = to_riyadh(starts_at).date() == to_riyadh(appointment.starts_at).date()
-    if not (same_day and starts_at < appointment.starts_at):
-        raise AppError(422, "MOVE_NOT_EARLIER", "Choose an earlier time on the same day.")
-    if starts_at <= now:
-        raise AppError(422, "SLOT_IN_PAST", "This time has already passed.")
-    length = appointment.ends_at - appointment.starts_at
-    if (
-        find_period(_periods(db, appointment.professor_id), starts_at, int(length / timedelta(minutes=1)))
-        is None
-    ):
-        raise INVALID_SLOT
-    if overlapping_active(
-        db, appointment.professor_id, starts_at, starts_at + length, exclude_id=appointment.appointment_id
-    ):
-        raise SLOT_TAKEN
-
-    appointment.starts_at, appointment.ends_at, appointment.updated_at = starts_at, starts_at + length, now
-    _end_proposal(appointment)
-    try:
-        db.flush()
-    except DBAPIError as exc:
-        db.rollback()
-        if mysql_error_number(exc) in (1062, 1644):
-            raise SLOT_TAKEN from exc
-        raise
     db.commit()
     return appointment
 
