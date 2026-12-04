@@ -2,6 +2,8 @@
  * The one way the app talks to the API.
  *
  * - The access token (15 min) lives only in memory here.
+ * - A request made while a session is being restored (no access token yet, refresh under way)
+ *   waits for that refresh instead of going out without a token.
  * - A 401 triggers one refresh (shared by concurrent requests) and one retry. If the API rejects
  *   the refresh token, the session is over and the sign-out handler runs; a network failure
  *   during refresh is just "offline" and keeps the user signed in.
@@ -111,6 +113,10 @@ async function endSession() {
 
 /** An authenticated API call. Paths are relative to /api/v1. */
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  // A saved session opens before its access token is back: a request sent now could only get a
+  // 401 (red in the browser console) and a retry, so wait for that refresh. If it fails, the
+  // request goes out and the 401 path below decides, as before.
+  if (accessToken === null && refreshing) await refreshing.catch(() => undefined);
   let response = await send(path, method, body);
   if (response.status === 401) {
     try {

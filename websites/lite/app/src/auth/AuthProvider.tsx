@@ -80,9 +80,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!cancelled) await forget();
         return;
       }
+      // Started before the screens appear, so their first requests wait for it (api() in
+      // api/client.ts) instead of going out without an access token.
+      const confirming = refreshSession();
       if (!cancelled) setState({ status: 'signedIn', user: cached });
       try {
-        const tokens = await refreshSession();
+        const tokens = await confirming;
         if (!cancelled) signedIn(tokens.user);
       } catch (error) {
         if (!cancelled && !isNetworkError(error)) await forget();
