@@ -43,7 +43,6 @@ export const queryKeys = {
   appointmentList: (scope: 'upcoming' | 'past') => ['appointments', 'list', scope] as const,
   nextAppointment: ['appointments', 'next'] as const,
   requests: ['appointments', 'requests'] as const,
-  earlierStarts: (id: number) => ['appointments', id, 'earlier'] as const,
   myStatus: ['me', 'status'] as const,
   mySchedule: ['me', 'schedule'] as const,
   myRanges: ['me', 'booking-periods'] as const,
@@ -239,27 +238,6 @@ export function useAnswerProposal() {
   return useMutation({
     mutationFn: ({ id, accept }: { id: number; accept: boolean }) =>
       api<Appointment>(`/appointments/${id}/proposal/${accept ? 'accept' : 'decline'}`, 'POST'),
-    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.appointments }),
-  });
-}
-
-/** Earlier free starts the same day where the student's appointment fits (to move it). */
-export function useEarlierStarts(id: number | null) {
-  return useQuery({
-    queryKey: queryKeys.earlierStarts(id ?? 0),
-    queryFn: () =>
-      api<{ appointment_id: number; starts: string[] }>(`/appointments/${id}/earlier-starts`).then(
-        (body) => body.starts,
-      ),
-    enabled: id !== null,
-  });
-}
-
-export function useMoveAppointment() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, startsAt }: { id: number; startsAt: string }) =>
-      api<Appointment>(`/appointments/${id}/move`, 'POST', { starts_at: startsAt }),
     onSettled: () => client.invalidateQueries({ queryKey: queryKeys.appointments }),
   });
 }

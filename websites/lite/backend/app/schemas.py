@@ -415,15 +415,6 @@ class BookingIn(BaseModel):
         return to_naive_utc(self.starts_at)
 
 
-class MoveIn(BaseModel):
-    """Move an appointment earlier on the same day; its length stays."""
-
-    starts_at: AwareDatetime
-
-    def starts_at_utc(self) -> datetime:
-        return to_naive_utc(self.starts_at)
-
-
 class ProposeIn(BaseModel):
     """Another start a professor suggests for a request; its length stays."""
 
@@ -431,11 +422,6 @@ class ProposeIn(BaseModel):
 
     def starts_at_utc(self) -> datetime:
         return to_naive_utc(self.starts_at)
-
-
-class EarlierStartsOut(BaseModel):
-    appointment_id: int
-    starts: list[UtcDatetime]
 
 
 # --- admin -------------------------------------------------------------------

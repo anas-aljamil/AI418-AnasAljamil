@@ -3,7 +3,7 @@ import { markSignedIn, pageTitle, pageTitleKey, resetNavMemory, safeNext, signIn
 beforeEach(() => resetNavMemory());
 
 describe('safeNext', () => {
-  it.each(['/professors/2', '/help', '/appointments?move=3'])('keeps %s', (path) =>
+  it.each(['/professors/2', '/help', '/appointments?scope=past'])('keeps %s', (path) =>
     expect(safeNext(path)).toBe(path),
   );
   it.each([
