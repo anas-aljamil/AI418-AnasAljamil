@@ -19,6 +19,17 @@ export const UNIVERSITY_DOMAIN = 'upm.edu.sa';
 
 export const isUniversityEmail = (address: string) => address.endsWith(`@${UNIVERSITY_DOMAIN}`);
 
+/**
+ * The administrator's address (seed data, fictional like every seed address). It is not at the
+ * university domain, so sign-in lets exactly this one through as well (owner decision
+ * 2026-12-04); the student and professor seed addresses stay blocked there.
+ */
+export const ADMIN_EMAIL = 'admin@university.example';
+
+/** Addresses the sign-in screen sends to the server: the university domain, or the admin's. */
+export const canSignInWith = (address: string) =>
+  isUniversityEmail(address) || address === ADMIN_EMAIL;
+
 /** "1234567" for "1234567@upm.edu.sa"; null when the address is not a student's. */
 export function universityNumberOf(address: string): string | null {
   const match = /^([0-9]{4,12})@(.+)$/.exec(address);
