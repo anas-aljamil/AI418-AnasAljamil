@@ -3,7 +3,8 @@
  * (features/auth/AuthFrame.tsx). The role comes from the account.
  * Return on the email field moves to the password; return on the password signs in.
  * Errors say what happened and how to fix it, and are announced to screen readers.
- * New users go to Create an account (sign-up.tsx).
+ * New users go to Create an account (sign-up.tsx); the lite build has neither that link nor
+ * Forgot password? (lib/edition.ts).
  *
  * M3 usability study, findings F1 and F2: participants did not know which email to use and the
  * error did not say why. So the email field says which address each role uses before anything
@@ -24,6 +25,7 @@ import { TextField } from '@/components/TextField';
 import { AuthFrame } from '@/features/auth/AuthFrame';
 import { demoAccounts } from '@/features/auth/demo';
 import { currentLanguage, switchLanguage } from '@/i18n';
+import { LITE } from '@/lib/edition';
 import { errorKey } from '@/lib/errors';
 import { safeNext } from '@/lib/nav';
 import { isUniversityEmail, UNIVERSITY_DOMAIN } from '@/lib/validation';
@@ -142,11 +144,13 @@ export default function SignInScreen() {
             onPress={() => setShowPassword((shown) => !shown)}
           />
           {/* A link by email (owner request 2026-11-18). */}
-          <Button
-            variant="quiet"
-            label={t('signin.forgot')}
-            onPress={() => router.push('/forgot-password')}
-          />
+          {LITE ? null : (
+            <Button
+              variant="quiet"
+              label={t('signin.forgot')}
+              onPress={() => router.push('/forgot-password')}
+            />
+          )}
         </View>
 
         {/* Announced when it appears (live region on Android and web, alert role on iOS). */}
@@ -166,7 +170,13 @@ export default function SignInScreen() {
           disabled={busy}
           block
         />
-        <Button variant="quiet" label={t('signup.link')} onPress={() => router.push('/sign-up')} />
+        {LITE ? null : (
+          <Button
+            variant="quiet"
+            label={t('signup.link')}
+            onPress={() => router.push('/sign-up')}
+          />
+        )}
         <Button variant="quiet" label={t('help.title')} onPress={() => router.push('/help')} />
         {demo ? (
           // Only in a build made for showing the app (EXPO_PUBLIC_DEMO=1).

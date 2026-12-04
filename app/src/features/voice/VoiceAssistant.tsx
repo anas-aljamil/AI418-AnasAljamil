@@ -27,6 +27,7 @@ import { IconButton } from '@/components/Surfaces';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { recordHabit } from '@/features/adaptive/habits';
+import { LITE, liteKey } from '@/lib/edition';
 import { errorKey } from '@/lib/errors';
 import { useNow } from '@/lib/hooks';
 import { officeText, professorName } from '@/lib/names';
@@ -123,7 +124,10 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
   );
   const heard = state.phase === 'heard' ? (state.transcripts[0] ?? '') : '';
   const professor = picked ?? (result?.kind === 'match' ? result.professor : null);
-  const intent: VoiceIntent = result && result.kind !== 'not_understood' ? result.intent : 'status';
+  const heardIntent: VoiceIntent =
+    result && result.kind !== 'not_understood' ? result.intent : 'status';
+  // The lite build has no chat: "Message Dr. X" answers whether Dr. X is in instead.
+  const intent: VoiceIntent = LITE && heardIntent === 'message' ? 'status' : heardIntent;
   const answer = professor ? statusSentence(professor.status, now, language, t) : null;
   const name = professor ? professorName(professor, language, t) : '';
   // For "Is … in?" only: book or pin her as the main button, "Open profile" second (M3 fix F3).
@@ -217,7 +221,7 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
         <Text variant="title" accessibilityLiveRegion="polite">
           {t('voice.listening')}
         </Text>
-        <Text color="muted">{t('voice.example')}</Text>
+        <Text color="muted">{t(liteKey('voice.example'))}</Text>
         <Button variant="secondary" label={t('voice.stop')} onPress={speech.reset} />
       </>
     );
@@ -234,7 +238,7 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
   } else if (state.phase === 'idle') {
     body = (
       <>
-        <Text color="muted">{t('voice.example')}</Text>
+        <Text color="muted">{t(liteKey('voice.example'))}</Text>
         <Button label={t('voice.speak')} onPress={() => listen()} />
       </>
     );
@@ -317,7 +321,7 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
     body = (
       <>
         <Text accessibilityLiveRegion="polite">{t('voice.not_understood', { text: heard })}</Text>
-        <Text color="muted">{t('voice.example')}</Text>
+        <Text color="muted">{t(liteKey('voice.example'))}</Text>
         <View style={styles.row}>
           {retry}
           {typeInstead}

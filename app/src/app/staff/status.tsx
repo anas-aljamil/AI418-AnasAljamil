@@ -33,6 +33,7 @@ import { Band } from '@/components/Corridor';
 import { DayRibbon } from '@/components/DayRibbon';
 import { Door } from '@/components/Door';
 import { NotificationBell } from '@/components/NotificationBell';
+import { LITE } from '@/lib/edition';
 import { SkeletonRow } from '@/components/Placeholders';
 import { describeStatus, statusSentence } from '@/components/StatusLabel';
 import { TallDoor } from '@/components/TallDoor';
@@ -409,9 +410,7 @@ export default function StatusScreen() {
     >
       <Band style={[styles.band, { paddingTop: insets.top + space.sm }]}>
         <View style={[styles.bandInner, desktop ? null : column]}>
-          <AppBar onBand>
-            <NotificationBell onBand />
-          </AppBar>
+          <AppBar onBand>{LITE ? null : <NotificationBell onBand />}</AppBar>
           {desktop ? (
             <View style={styles.bandRow}>
               <View style={styles.grow}>{hero}</View>

@@ -29,6 +29,8 @@ import {
   universityNumberOf,
 } from '@/lib/validation';
 import { space, type Language } from '@/theme/tokens';
+import NotFoundScreen from '@/app/+not-found';
+import { LITE } from '@/lib/edition';
 
 type Role = 'student' | 'professor';
 type Field =
@@ -45,7 +47,7 @@ const FIELD_OF_ERROR: Record<string, Field> = {
   UNIVERSITY_NO_TAKEN: 'email', // the number is the email's first part
 };
 
-export default function SignUpScreen() {
+function SignUpScreen() {
   const { t, i18n } = useTranslation();
   const language: Language = i18n.language === 'ar' ? 'ar' : 'en';
   const { state, signUp } = useAuth();
@@ -318,6 +320,9 @@ function ChoiceGroup({
     </View>
   );
 }
+
+// Left out of the lite build (lib/edition.ts): the address is not found there.
+export default LITE ? NotFoundScreen : SignUpScreen;
 
 const styles = StyleSheet.create({
   form: { gap: space.md },

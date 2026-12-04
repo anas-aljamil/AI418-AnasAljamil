@@ -176,4 +176,27 @@ describe('the next step', () => {
     expect(step.kind).toBe('no_hours');
     expect(step.actions[0]).toBe('message');
   });
+
+  it('offers only Book without chat (the lite build)', () => {
+    const unsure = nextStep(
+      professor(
+        { confirmed: false, source: 'schedule', updated_at: null },
+        { messages_closed_until: '2026-10-05T09:00:00Z' },
+      ),
+      NOW,
+      { book: 0, message: 3 },
+      false,
+    );
+    expect(unsure.actions).toEqual(['book']);
+    expect(unsure.reasons).toEqual(['from_timetable', 'not_confirmed']);
+
+    const usual = nextStep(
+      professor({ status: 'away', until: '2026-10-05T09:30:00Z' }),
+      NOW,
+      { book: 0, message: 3 },
+      false,
+    );
+    expect(usual.actions).toEqual(['book']);
+    expect(usual.reasons).not.toContain('habit_message');
+  });
 });

@@ -22,6 +22,7 @@ import { useToast } from '@/components/Toast';
 import { forgetHabits } from '@/features/adaptive/habits';
 import { useSpeechSupported } from '@/features/voice/useSpeech';
 import { switchLanguage } from '@/i18n';
+import { LITE, liteKey } from '@/lib/edition';
 import { departmentName, fullName } from '@/lib/names';
 import { PasswordSheet, ProfileSheet, StudySheet } from './AccountSheets';
 import { TEXT_SIZES, useSettings, type TextSize } from '@/settings/SettingsProvider';
@@ -191,7 +192,8 @@ export function AccountScreen() {
         </Text>
       </View>
 
-      {user.role !== 'admin' ? (
+      {/* The lite build has no notifications to choose from. */}
+      {user.role !== 'admin' && !LITE ? (
         <View style={styles.section}>
           <Text variant="label" role="heading">
             {t('settings.notifications')}
@@ -242,18 +244,21 @@ export function AccountScreen() {
             />
           </View>
           <Text variant="caption" color="muted">
-            {t(canListen ? 'settings.assist_helper' : 'settings.assist_helper_no_voice')}
+            {t(liteKey(canListen ? 'settings.assist_helper' : 'settings.assist_helper_no_voice'))}
           </Text>
-          <View style={styles.chips}>
-            <Button
-              variant="quiet"
-              label={t('settings.forget_habits')}
-              onPress={() => {
-                forgetHabits();
-                toast(t('settings.habits_forgotten'));
-              }}
-            />
-          </View>
+          {/* Without chat (lite build) there is no book-or-message habit to forget. */}
+          {LITE ? null : (
+            <View style={styles.chips}>
+              <Button
+                variant="quiet"
+                label={t('settings.forget_habits')}
+                onPress={() => {
+                  forgetHabits();
+                  toast(t('settings.habits_forgotten'));
+                }}
+              />
+            </View>
+          )}
         </View>
       ) : null}
 
