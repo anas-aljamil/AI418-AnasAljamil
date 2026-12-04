@@ -1,5 +1,5 @@
-"""The signed-in user's own data: professor status, schedule, booking periods and chat closed
-hours (weekly or dated, with skipped dates); student pins; and since S5b the account itself
+"""The signed-in user's own data: professor status, schedule and booking periods (weekly or
+dated, with skipped dates); student pins; and since S5b the account itself
 (names, email, a professor's office, the profile photo)."""
 
 import base64
@@ -22,7 +22,6 @@ from app.db import get_db
 from app.deps import current_professor, current_student, get_current_user
 from app.models import (
     BookingPeriod,
-    ChatClosedHours,
     Pin,
     Professor,
     ScheduleBlock,
@@ -35,8 +34,6 @@ from app.schemas import (
     AccountSelfIn,
     BlockIn,
     BlockOut,
-    ClosureIn,
-    ClosureOut,
     MeOut,
     PeriodIn,
     PeriodOut,
@@ -122,7 +119,7 @@ def clear_status(
     return _status_now(db, user.user_id, clock)
 
 
-# --- professor: schedule, booking periods, chat closed hours --------------------
+# --- professor: schedule and booking periods -------------------------------------
 # Each is weekly (day_of_week, optionally until ends_on) or dated (on_date), and a weekly
 # one can skip single dates (owner decision 2026-11-11). Overlaps are refused per kind.
 
@@ -130,7 +127,6 @@ def clear_status(
 KINDS = {
     "block": (ScheduleBlock, "block_id", "Schedule block", BlockOut),
     "period": (BookingPeriod, "period_id", "Booking period", PeriodOut),
-    "closure": (ChatClosedHours, "closure_id", "Closed hours", ClosureOut),
 }
 
 
@@ -214,11 +210,10 @@ def _unskip(db: Session, user: User, kind: str, row_id: int, skip_date: date):
         dated = db.scalars(
             select(model).where(model.professor_id == user.user_id, model.on_date.is_not(None))
         ).all()
-        overnight = kind == "closure"
         for other in dated:
-            if other.on_date in (skip_date - timedelta(days=1), skip_date, skip_date + timedelta(days=1)):
-                mine = intervals(restored, skip_date, skip_date, overnight)
-                theirs = intervals(other, other.on_date, other.on_date, overnight)
+            if other.on_date == skip_date:
+                mine = intervals(restored, skip_date, skip_date)
+                theirs = intervals(other, skip_date, skip_date)
                 if any(s1 < e2 and s2 < e1 for s1, e1 in mine for s2, e2 in theirs):
                     raise RULES[kind][2]
         db.delete(skip)
@@ -333,68 +328,6 @@ def unskip_period_date(
     period_id: int, skip_date: date, user: User = Depends(current_professor), db: Session = Depends(get_db)
 ) -> PeriodOut:
     return _unskip(db, user, "period", period_id, skip_date)
-
-
-@router.get("/chat-closed-hours", response_model=Page[ClosureOut], summary="My chat closed hours")
-def my_closures(
-    page: PageParams = Depends(page_params),
-    user: User = Depends(current_professor),
-    db: Session = Depends(get_db),
-) -> Page[ClosureOut]:
-    return _list(db, user, "closure", page)
-
-
-@router.post(
-    "/chat-closed-hours",
-    response_model=ClosureOut,
-    status_code=201,
-    summary="Close chat at a weekly time or on a date",
-)
-def add_closure(
-    body: ClosureIn, user: User = Depends(current_professor), db: Session = Depends(get_db)
-) -> ClosureOut:
-    return _save(db, user, "closure", body)
-
-
-@router.put("/chat-closed-hours/{closure_id}", response_model=ClosureOut, summary="Replace closed hours")
-def update_closure(
-    closure_id: int, body: ClosureIn, user: User = Depends(current_professor), db: Session = Depends(get_db)
-) -> ClosureOut:
-    return _save(db, user, "closure", body, _own(db, user, "closure", closure_id))
-
-
-@router.delete("/chat-closed-hours/{closure_id}", status_code=204, summary="Delete closed hours")
-def delete_closure(
-    closure_id: int, user: User = Depends(current_professor), db: Session = Depends(get_db)
-) -> Response:
-    return _delete(db, user, "closure", closure_id)
-
-
-@router.post(
-    "/chat-closed-hours/{closure_id}/skips",
-    response_model=ClosureOut,
-    status_code=201,
-    summary="Skip one date",
-)
-def skip_closure_date(
-    closure_id: int,
-    body: SkipIn,
-    user: User = Depends(current_professor),
-    db: Session = Depends(get_db),
-    clock: Clock = Depends(get_clock),
-) -> ClosureOut:
-    return _skip(db, user, "closure", closure_id, body, clock.now())
-
-
-@router.delete(
-    "/chat-closed-hours/{closure_id}/skips/{skip_date}",
-    response_model=ClosureOut,
-    summary="Bring a skipped date back",
-)
-def unskip_closure_date(
-    closure_id: int, skip_date: date, user: User = Depends(current_professor), db: Session = Depends(get_db)
-) -> ClosureOut:
-    return _unskip(db, user, "closure", closure_id, skip_date)
 
 
 # --- student: pinned professors -----------------------------------------------

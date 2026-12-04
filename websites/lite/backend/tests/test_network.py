@@ -7,7 +7,7 @@ behind it request.client is already the visitor; requests are built here both wa
 
 from starlette.requests import Request
 
-from app.core.network import came_through_tunnel, client_address, is_https, public_origin
+from app.core.network import came_through_tunnel, client_address, is_https
 from tests.conftest import ADMIN_EMAIL, DEMO_PASSWORD
 
 LOGIN = "/api/v1/auth/login"
@@ -61,11 +61,6 @@ def test_a_forwarded_address_from_the_wifi_is_ignored():
     from_wifi = request_from("192.168.1.20", tailscale_funnel_request="?1", x_forwarded_for="6.6.6.6")
     assert client_address(from_wifi) == "192.168.1.20"
     assert client_address(request_from("127.0.0.1")) == "127.0.0.1"
-
-
-def test_a_funnel_request_uses_the_configured_public_url_for_links():
-    funnel = request_from("127.0.0.1", host="evil.ts.net", tailscale_funnel_request="?1")
-    assert public_origin(funnel, "https://mawjood.example.ts.net/") == "https://mawjood.example.ts.net"
 
 
 def test_the_funnel_forwards_https():

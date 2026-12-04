@@ -191,8 +191,6 @@ def run_funnel(port: int, https_port: int) -> subprocess.Popen:
     full website (443) and Lite (8443) can both have a fixed link on the same address.
     """
     say(f"Opening the fixed public link (Tailscale Funnel, public port {https_port})...")
-    if https_port == 443:
-        say("Reset-password emails use PUBLIC_URL in .env: set it to the address below once.")
     command = [find_tailscale(), "funnel", f"--https={https_port}", str(port)]
     return subprocess.Popen(command)
 

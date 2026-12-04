@@ -13,9 +13,7 @@ from app.api.v1 import (
     appointments,
     auth,
     contact,
-    conversations,
     me,
-    notifications,
     people,
     professors,
 )
@@ -90,7 +88,7 @@ def create_app() -> FastAPI:
             )
         return {"status": "ok"}
 
-    for module in (auth, professors, me, people, appointments, conversations, notifications, admin, contact):
+    for module in (auth, professors, me, people, appointments, admin, contact):
         api.include_router(module.router)
     app.include_router(api)
     mount_web_build(app, get_settings().web_dir)  # pages for paths no route matched

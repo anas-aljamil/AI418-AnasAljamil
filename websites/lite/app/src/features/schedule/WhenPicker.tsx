@@ -9,7 +9,7 @@ import { StyleSheet, View } from 'react-native';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
-import { useSkipDate, type RangeKind } from '@/api/queries';
+import { useSkipDate, type SkipPath } from '@/api/queries';
 import type { Repeats } from '@/api/types';
 import { Button } from '@/components/Button';
 import { Calendar } from '@/components/Calendar';
@@ -104,28 +104,20 @@ export async function saveWhen(
 interface WhenPickerProps {
   value: WhenDraft;
   onChange: (value: WhenDraft) => void;
-  /** Working days only (timetable, booking times), or the whole week (closed hours). */
-  workingDays: boolean;
   /** A new item may go on several days at once. */
   multiple: boolean;
   showErrors: boolean;
 }
 
-export function WhenPicker({
-  value,
-  onChange,
-  workingDays,
-  multiple,
-  showErrors,
-}: WhenPickerProps) {
+export function WhenPicker({ value, onChange, multiple, showErrors }: WhenPickerProps) {
   const { t } = useTranslation();
   const today = todayKey(useNow(60_000));
   const last = addDays(today, AHEAD_DAYS);
   const error = showErrors ? whenError(value) : undefined;
-  const weekdays = workingDays ? WORKING_DAYS : ALL_DAYS;
-  // The first day that can be picked for a dated item: today, or the next working day.
+  // Timetable blocks and booking times are on working days only. The first day that can be
+  // picked for a dated item: today, or the next working day.
   let firstDay = today;
-  while (!weekdays.includes(weekdayOf(firstDay))) firstDay = addDays(firstDay, 1);
+  while (!WORKING_DAYS.includes(weekdayOf(firstDay))) firstDay = addDays(firstDay, 1);
 
   return (
     <View style={styles.wrap}>
@@ -149,7 +141,7 @@ export function WhenPicker({
       />
       {value.repeat !== 'once' ? (
         <DayChips
-          days={weekdays}
+          days={WORKING_DAYS}
           value={value.days}
           onChange={(days) => onChange({ ...value, days })}
           multiple={multiple}
@@ -185,7 +177,7 @@ export function WhenPicker({
             from={today}
             to={last}
             today={today}
-            weekdays={weekdays}
+            weekdays={WORKING_DAYS}
             paged
           />
         </View>
@@ -200,7 +192,7 @@ export function WhenPicker({
 }
 
 interface SkipDatesProps {
-  path: 'schedule' | RangeKind;
+  path: SkipPath;
   id: number;
   /** The saved weekly item, with its current skipped dates. */
   row: Repeats;

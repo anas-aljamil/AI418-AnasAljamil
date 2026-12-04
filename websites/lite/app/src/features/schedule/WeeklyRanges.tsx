@@ -1,20 +1,15 @@
 /**
- * Weekly times that are not timetable blocks (owner decisions 2026-11-07), edited like the
- * timetable: a week view (WeekAgenda) and a sheet to add, change or delete one. A line at the
- * top says what holds now ("Students can book now, until 12:00 PM", "Messages are closed now,
- * until 8:00 AM tomorrow"); booking times also say whether they fall in office hours.
- * - Booking times (Sunday-Thursday): students can book only inside them, whether they fall in
- *   office hours or not. No booking times means nobody can book.
- * - Closed message hours (any day): students cannot write then. A length past midnight runs
- *   into the next day ("8:00 PM to 8:00 AM the next day"), and a whole day is stored as an
- *   end equal to the start. Overlaps are refused by the API.
- * Both are picked as days, a start and a length (TimeRangePicker); a new one may go on
- * several days at once.
+ * Booking times (owner decisions 2026-11-07), edited like the timetable: a week view
+ * (WeekAgenda) and a sheet to add, change or delete one. A line at the top says what holds now
+ * ("Students can book now, until 12:00 PM"), and each booking time says whether it falls in
+ * office hours. Students can book only inside booking times (Sunday-Thursday), whether they
+ * fall in office hours or not; no booking times means nobody can book. Overlaps are refused by
+ * the API. They are picked as days, a start and a length (TimeRangePicker); a new one may go
+ * on several days at once.
  */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import CalendarCheck from 'lucide-react-native/icons/calendar-check';
-import Moon from 'lucide-react-native/icons/moon';
 import Plus from 'lucide-react-native/icons/plus';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +20,6 @@ import {
   useMySchedule,
   useSaveRange,
   type RangeInput,
-  type RangeKind,
   type WeeklyRange,
 } from '@/api/queries';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -38,7 +32,7 @@ import { useToast } from '@/components/Toast';
 import { SectionError } from '@/features/home/HomeParts';
 import { errorKey } from '@/lib/errors';
 import { occursOn } from '@/lib/dates';
-import { clockText, daysText, minutesOfDay, timeOfDay } from '@/lib/format';
+import { clockText, daysText, timeOfDay } from '@/lib/format';
 import { useNow } from '@/lib/hooks';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
@@ -64,62 +58,18 @@ import {
 } from './WhenPicker';
 
 const WORKING_DAYS = [0, 1, 2, 3, 4];
-const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+const DEFAULTS = { start_time: '10:00', end_time: '11:00' };
 
-/** Per kind: the days offered, and whether an end may come before the start. */
-const KINDS = {
-  'booking-periods': {
-    days: WORKING_DAYS,
-    overnight: false,
-    defaults: { start_time: '10:00', end_time: '11:00' },
-    keys: {
-      intro: 'schedule.booking_intro',
-      add: 'schedule.add_period',
-      title: 'schedule.booking_time',
-      newTitle: 'schedule.new_period_title',
-      editTitle: 'schedule.edit_period_title',
-      save: 'schedule.save_period',
-      delete: 'schedule.delete_period',
-      confirmTitle: 'schedule.confirm_delete_period_title',
-      confirmBody: 'schedule.confirm_delete_period_body',
-      saved: 'schedule.period_saved',
-      deleted: 'schedule.period_deleted',
-    },
-  },
-  'chat-closed-hours': {
-    days: ALL_DAYS,
-    overnight: true,
-    defaults: { start_time: '20:00', end_time: '08:00' },
-    keys: {
-      intro: 'schedule.chat_intro',
-      add: 'schedule.add_closure',
-      title: 'schedule.closed_time',
-      newTitle: 'schedule.new_closure_title',
-      editTitle: 'schedule.edit_closure_title',
-      save: 'schedule.save_closure',
-      delete: 'schedule.delete_closure',
-      confirmTitle: 'schedule.confirm_delete_closure_title',
-      confirmBody: 'schedule.confirm_delete_closure_body',
-      saved: 'schedule.closure_saved',
-      deleted: 'schedule.closure_deleted',
-    },
-  },
-} as const;
-
-/** "10:00 AM–12:00 PM", "8:00 PM to 8:00 AM the next day", "4:00 PM until midnight", "All day". */
+/** "10:00 AM–12:00 PM". */
 export function rangeLine(
   range: Pick<RangeInput, 'start_time' | 'end_time'>,
   t: TFunction,
 ): string {
-  const start = minutesOfDay(range.start_time);
-  const end = minutesOfDay(range.end_time);
-  const times = { start: clockText(range.start_time, t), end: clockText(range.end_time, t) };
-  if (start === end) return t('schedule.whole_day');
-  if (end > start) return t('schedule.range_line', times);
-  if (end === 0) return t('schedule.range_to_midnight', times);
-  return t('schedule.range_overnight', times);
+  return t('schedule.range_line', {
+    start: clockText(range.start_time, t),
+    end: clockText(range.end_time, t),
+  });
 }
-
 /**
  * "10:00 AM" ("today at 10:00 AM" with todayKey), "tomorrow at 8:00 AM" or "Sunday at 8:00 AM":
  * a week minute seen from `at`.
@@ -138,45 +88,34 @@ export function atText(
 }
 
 /**
- * What holds now for booking times or closed message hours, as one sentence. Looks at the
- * actual dates from yesterday to a week ahead (dated rows and skipped dates count).
+ * What holds now for booking times, as one sentence. Looks at the actual dates from today to a
+ * week ahead (dated rows and skipped dates count).
  */
-export function nowLine(kind: RangeKind, ranges: DatedRange[], now: Date, t: TFunction): string {
-  const overnight = KINDS[kind].overnight;
+export function nowLine(ranges: DatedRange[], now: Date, t: TFunction): string {
   const at = weekMinute(now);
-  const stretched = stretches(ranges, overnight, now);
+  const stretched = stretches(ranges, now);
   const live = current(stretched, at);
   const next = untilNext(stretched, at);
-  if (kind === 'booking-periods') {
-    if (ranges.length === 0) return t('schedule.booking_none');
-    if (live) return t('schedule.booking_open_now', { when: atText(live.to, at, t) });
-    if (next === null) return t('schedule.booking_later');
-    return t('schedule.booking_next', {
-      when: atText(at + next, at, t, 'schedule.today_at'),
-    });
-  }
-  if (ranges.length === 0) return t('schedule.chat_always_open');
-  if (live) return t('schedule.chat_closed_now', { when: atText(live.to, at, t) });
-  if (next === null) return t('schedule.chat_open_plain');
-  return t('schedule.chat_open_now', { when: atText(at + next, at, t) });
+  if (ranges.length === 0) return t('schedule.booking_none');
+  if (live) return t('schedule.booking_open_now', { when: atText(live.to, at, t) });
+  if (next === null) return t('schedule.booking_later');
+  return t('schedule.booking_next', { when: atText(at + next, at, t, 'schedule.today_at') });
 }
 
-export function WeeklyRanges({ kind }: { kind: RangeKind }) {
+export function WeeklyRanges() {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const config = KINDS[kind];
-  const ranges = useMyRanges(kind);
+  const ranges = useMyRanges();
   // Booking times say whether they fall in office hours.
   const schedule = useMySchedule();
   const now = useNow(60_000);
   const [editing, setEditing] = useState<{ id: number | null; range: RangeInput } | null>(null);
-  const booking = kind === 'booking-periods';
 
   // A weekly booking time is compared with the weekly office hours of its day, a dated one with
   // the office hours that happen on its date.
   const officeNote = (range: WeeklyRange): string | null => {
-    if (!booking || !schedule.data) return null;
-    const mine = span(range, false);
+    if (!schedule.data) return null;
+    const mine = span(range);
     const part = { from: mine.start, to: mine.start + mine.length };
     const inside = schedule.data
       .filter(
@@ -187,7 +126,7 @@ export function WeeklyRanges({ kind }: { kind: RangeKind }) {
             : b.on_date === null && b.day_of_week === range.day_of_week),
       )
       .reduce((sum, b) => {
-        const theirs = span(b, false);
+        const theirs = span(b);
         return sum + overlap(part, { from: theirs.start, to: theirs.start + theirs.length });
       }, 0);
     if (inside === 0) return t('schedule.outside_office');
@@ -198,25 +137,20 @@ export function WeeklyRanges({ kind }: { kind: RangeKind }) {
 
   return (
     <>
-      <Text color="muted">{t(config.keys.intro)}</Text>
+      <Text color="muted">{t('schedule.booking_intro')}</Text>
       {ranges.data ? (
         <Text weight="medium" accessibilityLiveRegion="polite">
-          {nowLine(kind, ranges.data, now, t)}
+          {nowLine(ranges.data, now, t)}
         </Text>
       ) : null}
       <View style={styles.start}>
         <Button
-          label={t(config.keys.add)}
+          label={t('schedule.add_period')}
           icon={<Plus color={colors.onPrimary} size={20} strokeWidth={2} />}
           onPress={() =>
             setEditing({
               id: null,
-              range: {
-                day_of_week: config.days[0] ?? 0,
-                on_date: null,
-                ends_on: null,
-                ...config.defaults,
-              },
+              range: { day_of_week: 0, on_date: null, ends_on: null, ...DEFAULTS },
             })
           }
         />
@@ -228,21 +162,16 @@ export function WeeklyRanges({ kind }: { kind: RangeKind }) {
         <SectionError message={t(errorKey(ranges.error))} onRetry={() => ranges.refetch()} />
       ) : (
         <WeekAgenda
-          days={[...config.days]}
-          overnight={config.overnight}
+          days={WORKING_DAYS}
           overview
           items={(ranges.data ?? []).map((range) => ({
             key: String(range.id),
             range,
-            title: t(config.keys.title),
+            title: t('schedule.booking_time'),
             note: officeNote(range),
-            color: booking ? colors.primary : colors.status.away,
-            pattern: booking ? 'solid' : 'dashed',
-            icon: booking ? (
-              <CalendarCheck color={colors.primary} size={20} strokeWidth={1.75} />
-            ) : (
-              <Moon color={colors.muted} size={20} strokeWidth={1.75} />
-            ),
+            color: colors.primary,
+            pattern: 'solid',
+            icon: <CalendarCheck color={colors.primary} size={20} strokeWidth={1.75} />,
             onPress: () => setEditing({ id: range.id, range }),
           }))}
         />
@@ -251,7 +180,6 @@ export function WeeklyRanges({ kind }: { kind: RangeKind }) {
       {editing ? (
         <RangeSheet
           key={editing.id ?? 'new'}
-          kind={kind}
           id={editing.id}
           initial={editing.range}
           onClose={() => setEditing(null)}
@@ -262,21 +190,19 @@ export function WeeklyRanges({ kind }: { kind: RangeKind }) {
 }
 
 interface RangeSheetProps {
-  kind: RangeKind;
   id: number | null;
   initial: RangeInput;
   onClose: () => void;
 }
 
-function RangeSheet({ kind, id, initial, onClose }: RangeSheetProps) {
+function RangeSheet({ id, initial, onClose }: RangeSheetProps) {
   const { t } = useTranslation();
   const toast = useToast();
-  const config = KINDS[kind];
-  const save = useSaveRange(kind);
-  const remove = useDeleteRange(kind);
+  const save = useSaveRange();
+  const remove = useDeleteRange();
   const [when, setWhen] = useState<WhenDraft>(whenOf(initial));
   // The saved item as the list has it now, for its skipped dates.
-  const live = useMyRanges(kind).data?.find((r) => r.id === id);
+  const live = useMyRanges().data?.find((r) => r.id === id);
   const [times, setTimes] = useState<TimeRange>({
     start_time: initial.start_time,
     end_time: initial.end_time,
@@ -301,7 +227,7 @@ function RangeSheet({ kind, id, initial, onClose }: RangeSheetProps) {
     );
     setSaving(false);
     if (result.failed.length === 0) {
-      toast(t(config.keys.saved));
+      toast(t('schedule.period_saved'));
       onClose();
       return;
     }
@@ -316,7 +242,7 @@ function RangeSheet({ kind, id, initial, onClose }: RangeSheetProps) {
     if (id === null) return;
     remove.mutate(id, {
       onSuccess: () => {
-        toast(t(config.keys.deleted));
+        toast(t('schedule.period_deleted'));
         onClose();
       },
       onError: (error) => {
@@ -330,17 +256,16 @@ function RangeSheet({ kind, id, initial, onClose }: RangeSheetProps) {
     <>
       <BottomSheet
         visible={!confirming}
-        title={t(id === null ? config.keys.newTitle : config.keys.editTitle)}
+        title={t(id === null ? 'schedule.new_period_title' : 'schedule.edit_period_title')}
         onClose={onClose}
       >
         <WhenPicker
           value={when}
           onChange={setWhen}
-          workingDays={!config.overnight}
           multiple={id === null}
           showErrors={showErrors}
         />
-        <TimeRangePicker value={times} onChange={setTimes} overnight={config.overnight} />
+        <TimeRangePicker value={times} onChange={setTimes} />
         {!missing ? (
           <Text weight="medium" accessibilityLiveRegion="polite">
             {line(when, times)}
@@ -349,14 +274,14 @@ function RangeSheet({ kind, id, initial, onClose }: RangeSheetProps) {
         <View accessibilityLiveRegion="polite" role={serverError ? 'alert' : undefined}>
           {serverError ? <Text color="danger">{serverError}</Text> : null}
         </View>
-        <Button label={t(config.keys.save)} onPress={submit} disabled={saving} block />
+        <Button label={t('schedule.save_period')} onPress={submit} disabled={saving} block />
         {id !== null && live && live.day_of_week !== null && when.repeat !== 'once' ? (
-          <SkipDates path={kind} id={id} row={live} />
+          <SkipDates path="booking-periods" id={id} row={live} />
         ) : null}
         {id !== null ? (
           <Button
             variant="danger"
-            label={t(config.keys.delete)}
+            label={t('schedule.delete_period')}
             onPress={() => setConfirming(true)}
             block
           />
@@ -364,9 +289,9 @@ function RangeSheet({ kind, id, initial, onClose }: RangeSheetProps) {
       </BottomSheet>
       <ConfirmSheet
         visible={confirming}
-        title={t(config.keys.confirmTitle)}
-        body={t(config.keys.confirmBody, { line: line(whenOf(initial), initial) })}
-        confirmLabel={t(config.keys.delete)}
+        title={t('schedule.confirm_delete_period_title')}
+        body={t('schedule.confirm_delete_period_body', { line: line(whenOf(initial), initial) })}
+        confirmLabel={t('schedule.delete_period')}
         cancelLabel={t('common.cancel')}
         onConfirm={confirmDelete}
         onCancel={() => setConfirming(false)}

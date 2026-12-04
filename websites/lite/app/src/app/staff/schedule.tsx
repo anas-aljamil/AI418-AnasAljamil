@@ -101,7 +101,7 @@ export default function ScheduleScreen() {
         </View>
 
         {view === 'booking' ? (
-          <WeeklyRanges kind="booking-periods" />
+          <WeeklyRanges />
         ) : (
           <>
             <View style={styles.start}>
@@ -223,7 +223,6 @@ function BlockSheet({ id, initial, line, onClose }: BlockSheetProps) {
         <WhenPicker
           value={when}
           onChange={setWhen}
-          workingDays
           multiple={id === null}
           showErrors={showErrors}
         />

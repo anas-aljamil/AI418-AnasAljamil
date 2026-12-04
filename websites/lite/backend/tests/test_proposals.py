@@ -14,11 +14,6 @@ def error(response) -> tuple[int, str]:
     return response.status_code, response.json()["error"]["code"]
 
 
-def notices(client, headers) -> list[tuple[str, int]]:
-    items = client.get("/api/v1/notifications?limit=50", headers=headers).json()["items"]
-    return [(n["type"], n["appointment_id"]) for n in items if n["read_at"] is None]
-
-
 def test_the_student_accepts_a_suggested_time_and_the_appointment_moves(client, auth):
     suggested = client.post(f"{APPOINTMENTS}/6/propose", json={"starts_at": SUNDAY_11}, headers=auth(NORA))
     assert suggested.status_code == 200
@@ -28,7 +23,6 @@ def test_the_student_accepts_a_suggested_time_and_the_appointment_moves(client, 
         SUNDAY_11,
         "2026-10-11T08:15:00Z",  # the same 15 minutes
     )
-    assert ("time_proposed", 6) in notices(client, auth(SAAD))
 
     accepted = client.post(f"{APPOINTMENTS}/6/proposal/accept", headers=auth(SAAD))
     assert accepted.status_code == 200
@@ -39,8 +33,6 @@ def test_the_student_accepts_a_suggested_time_and_the_appointment_moves(client, 
         "approved",
         None,
     )
-    assert ("time_proposed", 6) not in notices(client, auth(SAAD))  # answered
-    assert ("proposal_accepted", 6) in notices(client, auth(NORA))
     # Nothing is left to answer.
     assert error(client.post(f"{APPOINTMENTS}/6/proposal/accept", headers=auth(SAAD))) == (409, "NO_PROPOSAL")
 
@@ -61,7 +53,6 @@ def test_the_student_keeps_their_time(client, auth):
         "pending",
         None,
     )
-    assert ("proposal_declined", 10) in notices(client, auth(OMAR))
 
 
 def test_a_suggested_time_follows_the_booking_rules(client, auth):

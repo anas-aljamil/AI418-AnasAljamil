@@ -1,6 +1,7 @@
 -- =============================================================================
--- Mawjood seed data (MySQL 8.0). All people are fictional.
--- Run inside the mawjood database after db/schema.sql.
+-- Mawjood Lite seed data (MySQL 8.0). All people are fictional. The full
+-- website's seed without chat, chat closed hours and notifications.
+-- Run inside the mawjood_lite database after db/schema.sql.
 -- Password for every account: Mawjood-Demo-2026 (demo only).
 -- Dates: the demo week starts Sunday 2026-10-04; past activity is the week
 -- before, upcoming appointments the week after. All *_at values are UTC
@@ -163,28 +164,13 @@ INSERT INTO booking_periods (period_id, professor_id, day_of_week, start_time, e
 INSERT INTO booking_periods (period_id, professor_id, on_date, start_time, end_time) VALUES
     (22, 3, '2026-10-07', '13:00', '14:00');
 
--- chat_closed_hours (8): day 0 = Sunday ... 6 = Saturday. Closure 7 (Tariq, Monday
--- 08:00-12:00) is active at the demo moment; closure 8 happens once.
-INSERT INTO chat_closed_hours (closure_id, professor_id, day_of_week, start_time, end_time) VALUES
-    (1, 1, 4, '16:00', '00:00'),
-    (2, 1, 5, '00:00', '00:00'),
-    (3, 3, 6, '00:00', '00:00'),
-    (4, 5, 0, '22:00', '07:00'),
-    (5, 6, 3, '18:00', '08:00'),
-    (6, 7, 2, '13:00', '14:00'),
-    (7, 8, 1, '08:00', '12:00');
-
-INSERT INTO chat_closed_hours (closure_id, professor_id, on_date, start_time, end_time) VALUES
-    (8, 7, '2026-10-15', '00:00', '00:00');
-
--- skipped_dates (6): all from 18 October on, so the demo weeks are unchanged.
-INSERT INTO skipped_dates (skip_id, block_id, period_id, closure_id, skip_date, created_at) VALUES
-    (1, 2,    NULL, NULL, '2026-10-18', '2026-10-04 08:00:00'),
-    (2, NULL, 1,    NULL, '2026-10-18', '2026-10-04 08:00:00'),
-    (3, 26,   NULL, NULL, '2026-10-19', '2026-10-05 06:30:00'),
-    (4, NULL, 15,   NULL, '2026-10-19', '2026-10-05 06:30:00'),
-    (5, 14,   NULL, NULL, '2026-10-25', '2026-10-05 09:00:00'),
-    (6, NULL, NULL, 1,    '2026-10-22', '2026-10-05 10:00:00');
+-- skipped_dates (5): all from 18 October on, so the demo weeks are unchanged.
+INSERT INTO skipped_dates (skip_id, block_id, period_id, skip_date, created_at) VALUES
+    (1, 2,    NULL, '2026-10-18', '2026-10-04 08:00:00'),
+    (2, NULL, 1,    '2026-10-18', '2026-10-04 08:00:00'),
+    (3, 26,   NULL, '2026-10-19', '2026-10-05 06:30:00'),
+    (4, NULL, 15,   '2026-10-19', '2026-10-05 06:30:00'),
+    (5, 14,   NULL, '2026-10-25', '2026-10-05 09:00:00');
 
 -- status_overrides (8): last week's manual updates, all expired by the demo week.
 INSERT INTO status_overrides (override_id, professor_id, status, note, created_at, expires_at) VALUES
@@ -223,46 +209,6 @@ INSERT INTO pins (student_id, professor_id, created_at) VALUES
     (11, 4, '2026-09-05 14:20:00'),
     (11, 5, '2026-09-05 14:21:00'),
     (14, 5, '2026-09-07 09:00:00');
-
--- conversations (5): no student message was sent during closed hours.
-INSERT INTO conversations (conversation_id, student_id, professor_id, created_at) VALUES
-    (1, 9,  1, '2026-09-30 17:00:00'),
-    (2, 10, 1, '2026-09-29 12:00:00'),
-    (3, 12, 3, '2026-09-30 19:00:00'),
-    (4, 14, 5, '2026-09-29 16:05:00'),
-    (5, 15, 7, '2026-10-01 18:00:00');
-
--- messages (10): read_at NULL = unread. 7 replies to 6, 9 is edited, 8 is deleted.
-INSERT INTO messages (message_id, conversation_id, sender_role, body, created_at, read_at) VALUES
-    (1,  1, 'student',   'السلام عليكم دكتورة، هل أحضر مسودة التقرير معي في موعد الأحد؟', '2026-09-30 17:00:00', '2026-09-30 18:10:00'),
-    (2,  1, 'professor', 'وعليكم السلام، نعم أحضرها مطبوعة لو سمحت.',                    '2026-09-30 18:12:00', '2026-09-30 18:30:00'),
-    (3,  2, 'student',   'Thank you for the feedback on Tuesday, it helped a lot.',      '2026-09-29 12:00:00', '2026-09-29 13:00:00'),
-    (4,  2, 'professor', 'You are welcome, Lama. Good luck in the midterm.',            '2026-09-29 13:02:00', '2026-09-29 15:45:00'),
-    (5,  3, 'student',   'دكتورة هدى، أحتاج استشارة بخصوص اختيار المسار التخصصي.',       '2026-09-30 19:00:00', '2026-10-01 06:30:00'),
-    (6,  3, 'professor', 'أهلاً مها، احجزي موعداً يوم الاثنين القادم وسنناقش الخيارات.',  '2026-10-01 06:35:00', '2026-10-01 09:30:00'),
-    (7,  3, 'student',   'تم الحجز، شكراً لكِ.',                                         '2026-10-01 09:42:00', NULL),
-    (8,  4, 'student',   'Hi Dr. Marsh, sorry I had to cancel Wednesday''s meeting.',    '2026-09-29 16:05:00', '2026-09-29 17:00:00'),
-    (9,  4, 'professor', 'No problem, Sarah. Book another slot when you are ready.',    '2026-09-29 17:01:00', NULL),
-    (10, 5, 'student',   'دكتورة ريم، هل تشمل المراجعة الفصل الخامس؟',                   '2026-10-01 18:00:00', NULL);
-
--- Final state of messages 7, 9 and 8: a reply, an edit and a delete.
-UPDATE messages SET reply_to_id = 6 WHERE message_id = 7;
-UPDATE messages SET body = 'No problem, Sarah. Book another time when you are ready.',
-                    edited_at = '2026-09-29 17:02:00' WHERE message_id = 9;
-UPDATE messages SET body = NULL, deleted_at = '2026-09-29 17:30:00' WHERE message_id = 8;
-
--- notifications (10): each goes to someone in the linked appointment or conversation.
-INSERT INTO notifications (notification_id, user_id, type, appointment_id, conversation_id, created_at, read_at) VALUES
-    (1,  1,  'appointment_requested', 7,    NULL, '2026-10-01 13:05:00', NULL),
-    (2,  9,  'appointment_approved',  6,    NULL, '2026-09-30 16:20:00', '2026-09-30 16:45:00'),
-    (3,  11, 'appointment_declined',  4,    NULL, '2026-09-29 06:00:00', '2026-09-29 07:10:00'),
-    (4,  5,  'appointment_cancelled', 5,    NULL, '2026-09-29 16:00:00', '2026-09-29 17:00:00'),
-    (5,  3,  'appointment_requested', 8,    NULL, '2026-10-01 09:40:00', NULL),
-    (6,  15, 'appointment_approved',  9,    NULL, '2026-09-30 14:00:00', NULL),
-    (7,  4,  'appointment_requested', 10,   NULL, '2026-10-01 19:15:00', NULL),
-    (8,  12, 'new_message',           NULL, 3,    '2026-10-01 06:35:00', '2026-10-01 09:30:00'),
-    (9,  14, 'new_message',           NULL, 4,    '2026-09-29 17:01:00', NULL),
-    (10, 7,  'new_message',           NULL, 5,    '2026-10-01 18:00:00', NULL);
 
 -- contact_messages (6): 3 from signed-in users, 3 handled.
 INSERT INTO contact_messages (contact_id, user_id, sender_name, sender_email, topic, body, created_at, handled_at) VALUES

@@ -65,8 +65,6 @@ class User(Base):
     photo_type: Mapped[str | None] = mapped_column(String(10))
     photo_updated_at: Mapped[datetime | None] = mapped_column(DateTime)
     # The open "forgot password" link: SHA-256 of its token, and when it stops working.
-    password_reset_hash: Mapped[str | None] = mapped_column(String(64))
-    password_reset_expires_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class Office(Base):
@@ -116,10 +114,6 @@ class Professor(Base):
     )
     booking_periods: Mapped[list["BookingPeriod"]] = relationship(
         order_by=lambda: [BookingPeriod.on_date, BookingPeriod.day_of_week, BookingPeriod.start_time],
-        viewonly=True,
-    )
-    chat_closures: Mapped[list["ChatClosedHours"]] = relationship(
-        order_by=lambda: [ChatClosedHours.on_date, ChatClosedHours.day_of_week, ChatClosedHours.start_time],
         viewonly=True,
     )
 
@@ -174,41 +168,14 @@ class BookingPeriod(Base):
         return [s.skip_date for s in self.skips]
 
 
-class ChatClosedHours(Base):
-    """A weekly time students cannot write to the professor; an end at or before the start
-    runs into the next day."""
-
-    __tablename__ = "chat_closed_hours"
-    closure_id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    professor_id: Mapped[int] = mapped_column(ForeignKey("professors.professor_id"))
-    day_of_week: Mapped[int | None] = mapped_column(Integer)
-    on_date: Mapped[date | None] = mapped_column(Date)
-    ends_on: Mapped[date | None] = mapped_column(Date)
-    start_time: Mapped[time] = mapped_column(Time)
-    end_time: Mapped[time] = mapped_column(Time)
-
-    skips: Mapped[list["SkippedDate"]] = relationship(
-        primaryjoin="SkippedDate.closure_id == ChatClosedHours.closure_id",
-        foreign_keys="SkippedDate.closure_id",
-        order_by="SkippedDate.skip_date",
-        lazy="selectin",
-        viewonly=True,
-    )
-
-    @property
-    def skipped_dates(self) -> list[date]:
-        return [s.skip_date for s in self.skips]
-
-
 class SkippedDate(Base):
-    """One date on which a weekly block, booking period or chat closure does not happen;
-    exactly one of the three ids is set (database triggers)."""
+    """One date on which a weekly block or booking period does not happen; exactly one of
+    the two ids is set (database triggers)."""
 
     __tablename__ = "skipped_dates"
     skip_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     block_id: Mapped[int | None] = mapped_column(ForeignKey("schedule_blocks.block_id"))
     period_id: Mapped[int | None] = mapped_column(ForeignKey("booking_periods.period_id"))
-    closure_id: Mapped[int | None] = mapped_column(ForeignKey("chat_closed_hours.closure_id"))
     skip_date: Mapped[date] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime)
 
@@ -257,40 +224,6 @@ class Pin(Base):
     student_id: Mapped[int] = mapped_column(ForeignKey("students.student_id"), primary_key=True)
     professor_id: Mapped[int] = mapped_column(ForeignKey("professors.professor_id"), primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime)
-
-
-class Conversation(Base):
-    __tablename__ = "conversations"
-    conversation_id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    student_id: Mapped[int] = mapped_column(ForeignKey("students.student_id"))
-    professor_id: Mapped[int] = mapped_column(ForeignKey("professors.professor_id"))
-    created_at: Mapped[datetime] = mapped_column(DateTime)
-
-
-class Message(Base):
-    __tablename__ = "messages"
-    message_id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.conversation_id"))
-    sender_role: Mapped[str] = mapped_column(String(10))
-    body: Mapped[str | None] = mapped_column(String(1000))  # None once deleted
-    reply_to_id: Mapped[int | None] = mapped_column(ForeignKey("messages.message_id"))
-    created_at: Mapped[datetime] = mapped_column(DateTime)
-    edited_at: Mapped[datetime | None] = mapped_column(DateTime)
-    deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
-    read_at: Mapped[datetime | None] = mapped_column(DateTime)
-
-    reply_to: Mapped["Message | None"] = relationship(remote_side=[message_id], lazy="joined", viewonly=True)
-
-
-class Notification(Base):
-    __tablename__ = "notifications"
-    notification_id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"))
-    type: Mapped[str] = mapped_column(String(25))
-    appointment_id: Mapped[int | None] = mapped_column(ForeignKey("appointments.appointment_id"))
-    conversation_id: Mapped[int | None] = mapped_column(ForeignKey("conversations.conversation_id"))
-    created_at: Mapped[datetime] = mapped_column(DateTime)
-    read_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class ContactMessage(Base):

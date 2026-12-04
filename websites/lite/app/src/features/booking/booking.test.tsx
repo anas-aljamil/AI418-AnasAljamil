@@ -52,7 +52,6 @@ const noura = {
   ],
   // Every day of the booking window has a booking time here (the slots below are mocked).
   booking_days: bookingDays(new Date()).map((day) => day.date),
-  messages_closed_until: null,
 } as ProfessorDetail;
 
 const inTwoDays = Date.now() + 2 * 86_400_000;

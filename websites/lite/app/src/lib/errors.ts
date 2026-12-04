@@ -17,8 +17,6 @@ const KNOWN = [
   'TOO_EARLY',
   'SCHEDULE_OVERLAP',
   'BOOKING_PERIOD_OVERLAP',
-  'CHAT_CLOSURE_OVERLAP',
-  'CHAT_CLOSED',
   'INVALID_RETURN_TIME',
   'CONFLICT',
   'IN_USE',
@@ -38,7 +36,6 @@ const KNOWN = [
   'PHOTO_INVALID',
   'NO_PROPOSAL',
   'PROPOSAL_SAME_TIME',
-  'RESET_LINK_INVALID',
 ];
 
 /** The i18n key that says what happened and how to fix it (DESIGN.md Section 8). */

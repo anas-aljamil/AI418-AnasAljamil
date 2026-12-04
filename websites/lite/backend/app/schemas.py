@@ -134,19 +134,6 @@ class PeriodOut(Out):
     end_time: ClockTime
 
 
-class ClosureOut(Out):
-    """Closed hours for student messages, weekly or on one date; end <= start runs into the
-    next day."""
-
-    closure_id: int
-    day_of_week: int | None  # weekly rows; None for a dated row
-    on_date: date | None  # the date of a row that happens once
-    ends_on: date | None  # the last date of a weekly row, if it ends
-    skipped_dates: list[date]  # dates a weekly row does not happen
-    start_time: ClockTime
-    end_time: ClockTime
-
-
 # --- auth --------------------------------------------------------------------
 
 
@@ -203,15 +190,6 @@ class StudentSelfIn(BaseModel):
 
     study_year: int | None = Field(default=None, ge=1, le=6)
     department_id: int | None = Field(default=None, ge=1)
-
-
-class ForgotPasswordIn(BaseModel):
-    email: Annotated[Email, BeforeValidator(_strip_lower)]
-
-
-class ResetPasswordIn(BaseModel):
-    token: str = Field(min_length=20, max_length=100)
-    new_password: Password
 
 
 class AccountSelfIn(BaseModel):
@@ -302,8 +280,6 @@ class ProfessorDetailOut(ProfessorSummaryOut):
     booking_periods: list[PeriodOut]
     # The days of the booking window (this week and next) that have a booking time.
     booking_days: list[date]
-    # Set while the professor's closed hours are on: students can write again at this time.
-    messages_closed_until: UtcDatetime | None
 
 
 class SlotOut(BaseModel):
@@ -338,8 +314,6 @@ class WhenIn(BaseModel):
     day_of_week: int | None = Field(default=None, ge=0, le=6, description="0 = Sunday ... 6 = Saturday")
     on_date: date | None = None
     ends_on: date | None = Field(default=None, description="last date of a weekly row")
-    # Timetable blocks and booking periods are on working days only.
-    _working_days: bool = True
 
     @model_validator(mode="after")
     def one_when(self):
@@ -347,10 +321,10 @@ class WhenIn(BaseModel):
             raise ValueError("set exactly one of day_of_week and on_date")
         if self.ends_on is not None and self.day_of_week is None:
             raise ValueError("ends_on is only for a weekly row")
-        if self._working_days:
-            day = self.day_of_week if self.on_date is None else (self.on_date.weekday() + 1) % 7
-            if day > 4:
-                raise ValueError("must be a working day (Sunday to Thursday)")
+        # Timetable blocks and booking periods are on working days only.
+        day = self.day_of_week if self.on_date is None else (self.on_date.weekday() + 1) % 7
+        if day > 4:
+            raise ValueError("must be a working day (Sunday to Thursday)")
         return self
 
 
@@ -380,15 +354,6 @@ class PeriodIn(WhenIn):
         if start is not None and end <= start:
             raise ValueError("must be after start_time")
         return end
-
-
-class ClosureIn(WhenIn):
-    """end_time at or before start_time means the closure runs past midnight
-    ("20:00" to "08:00"); equal times close the whole day. Any day of the week."""
-
-    _working_days: bool = False
-    start_time: QuarterHour
-    end_time: QuarterHour
 
 
 class SkipIn(BaseModel):
@@ -597,107 +562,6 @@ class AdminStudentOut(AccountOut):
     university_no: str
     department: DepartmentOut
     study_year: int
-
-
-# --- chat and notifications (P5) ---------------------------------------------------
-
-
-class ParticipantOut(PersonOut):
-    role: Literal["student", "professor"]
-    honorific: str | None = None  # professors only
-    photo_updated_at: UtcDatetime | None = None  # None without a photo
-
-
-class QuotedOut(BaseModel):
-    """The message a reply quotes."""
-
-    message_id: int
-    mine: bool
-    body: str | None  # None when that message was deleted
-
-
-class MessageOut(BaseModel):
-    message_id: int
-    sender_role: Literal["student", "professor"]
-    mine: bool
-    body: str | None  # None once deleted
-    created_at: UtcDatetime
-    edited_at: UtcDatetime | None
-    deleted_at: UtcDatetime | None
-    read_at: UtcDatetime | None
-    reply_to: QuotedOut | None
-    # Until this time the sender may still change the text (None: no longer, or not theirs).
-    editable_until: UtcDatetime | None
-
-
-class LastMessageOut(BaseModel):
-    body: str | None  # None when the last message was deleted
-    mine: bool
-    created_at: UtcDatetime
-
-
-class ConversationOut(BaseModel):
-    conversation_id: int
-    other: ParticipantOut
-    last_message: LastMessageOut | None
-    unread_count: int
-    created_at: UtcDatetime
-    # Set while the professor's closed hours are on: students can write again at this time.
-    closed_until: UtcDatetime | None = None
-
-
-class ConversationIn(BaseModel):
-    """Students name the professor, professors the student."""
-
-    professor_id: int | None = None
-    student_id: int | None = None
-
-
-MessageText = Annotated[str, AfterValidator(str.strip), Field(min_length=1, max_length=1000)]
-
-
-class MessageIn(BaseModel):
-    body: MessageText
-    # A reply quotes an earlier message of the same conversation.
-    reply_to_id: int | None = None
-
-
-class MessageEditIn(BaseModel):
-    body: MessageText
-
-
-class NotificationOut(BaseModel):
-    notification_id: int
-    type: Literal[
-        "appointment_requested",
-        "appointment_approved",
-        "appointment_declined",
-        "appointment_cancelled",
-        "appointment_moved",
-        "slot_freed",
-        "time_proposed",
-        "proposal_accepted",
-        "proposal_declined",
-        "new_message",
-    ]
-    created_at: UtcDatetime
-    read_at: UtcDatetime | None
-    appointment_id: int | None
-    conversation_id: int | None
-    # The other person (who booked, approved, cancelled or wrote) and, for appointments, when.
-    actor: ParticipantOut | None
-    starts_at: UtcDatetime | None
-
-
-class UnreadOut(BaseModel):
-    notifications: int
-    messages: int
-
-
-class ReadIn(BaseModel):
-    """Mark these notifications read; leave out to mark all of them."""
-
-    ids: list[int] | None = Field(default=None, max_length=100)
 
 
 # --- admin reports -----------------------------------------------------------
