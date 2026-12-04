@@ -2,3 +2,5 @@
 # checkouts with core.autocrlf=true got CRLF copies, which Prettier reported as
 # format errors and git showed as modified without any change.
 * text=auto eol=lf
+# Windows batch files need CRLF to run reliably in cmd (websites/*/*.cmd, 2026-12-04).
+*.cmd text eol=crlf
