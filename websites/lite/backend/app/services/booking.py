@@ -121,9 +121,9 @@ def book(
     try:
         db.flush()
     except DBAPIError as exc:
-        # A parallel booking won the race: the unique index (1062) or the overlap trigger (1644).
+        # A parallel booking won the race: the overlap trigger refused this one (1644).
         db.rollback()
-        if mysql_error_number(exc) in (1062, 1644):
+        if mysql_error_number(exc) == 1644:
             raise SLOT_TAKEN from exc
         raise
     db.commit()
@@ -195,9 +195,9 @@ def _flush_move(db: Session) -> None:
     try:
         db.flush()
     except DBAPIError as exc:
-        # The overlap trigger (1644) or the unique active slot (1062): someone took the time.
+        # The overlap trigger (1644): someone took the time.
         db.rollback()
-        if mysql_error_number(exc) in (1062, 1644):
+        if mysql_error_number(exc) == 1644:
             raise SLOT_TAKEN from exc
         raise
 

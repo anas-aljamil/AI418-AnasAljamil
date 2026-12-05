@@ -202,13 +202,6 @@ class Appointment(Base):
     proposed_ends_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(DateTime)
-    # Virtual generated column behind the double-booking unique index.
-    active_slot: Mapped[str | None] = mapped_column(
-        String(19),
-        Computed(
-            "CASE WHEN status IN ('pending','approved') THEN CAST(starts_at AS CHAR(19)) END", persisted=False
-        ),
-    )
 
     student: Mapped[Student] = relationship()
     professor: Mapped[Professor] = relationship()
