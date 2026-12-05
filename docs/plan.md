@@ -5,7 +5,7 @@ Revised 2026-10-05 for two changes: the client is an Expo (React Native) app, an
 ## Phases and acceptance criteria
 
 ### P1: Database schema and seed (MySQL 8.0)
-- `db/create_database.sql`, `db/schema.sql` (tables, indexes, triggers) and `db/seed.sql` load into MySQL 8.0 with no errors and no warnings.
+- `db/schema.sql` (database, tables, indexes, triggers) and `db/seed.sql` load into MySQL 8.0 with no errors and no warnings.
 - Every table is InnoDB, utf8mb4 / utf8mb4_0900_ai_ci; no identifier is a MySQL reserved word.
 - `scripts/check_db.py` passes. It covers:
   - constraint tests (bad data rejected, each with the *expected* MySQL error code; valid edge cases accepted);

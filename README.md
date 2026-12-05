@@ -36,9 +36,9 @@ Full step-by-step guide (Windows and macOS, including the phone): [docs/run-on-p
 1. Install MySQL 8.0:
    - **Windows:** with [MySQL Installer](https://dev.mysql.com/downloads/installer/) (Server 8.0 + Workbench), then add `C:\Program Files\MySQL\MySQL Server 8.0\bin` to PATH.
    - **macOS:** run `brew install mysql@8.0 && brew services start mysql@8.0`.
-2. Load the database, in this order and in one session: `db/create_database.sql`, `db/schema.sql`, `db/seed.sql`.
+2. Load the database, in this order and in one session: `db/schema.sql` (it drops and recreates the `mawjood` database), then `db/seed.sql`.
    - **MySQL Workbench:** open each file and Execute.
-   - **CLI:** run `mysql -u root -p`, then `SOURCE db/create_database.sql; SOURCE db/schema.sql; SOURCE db/seed.sql;`.
+   - **CLI:** run `mysql -u root -p`, then `SOURCE db/schema.sql; SOURCE db/seed.sql;`.
 3. Or let the scripts do it and verify:
    - copy `.env.example` to `.env` and set `DB_PASSWORD`;
    - run `python3 scripts/reset_db.py`;

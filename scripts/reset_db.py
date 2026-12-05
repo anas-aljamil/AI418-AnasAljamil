@@ -12,13 +12,20 @@ The database is dropped and recreated with utf8mb4 / utf8mb4_0900_ai_ci.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 from mysql_cli import ROOT, Config, MySQLError, check_identifier, load_config, run
 
 DB_DIR = ROOT / "db"
 SQL_FILES = (DB_DIR / "schema.sql", DB_DIR / "seed.sql")
+# schema.sql starts by creating the mawjood database for people who run it by hand.
+# The scripts build databases under other names (mawjood_test, mawjood_qa), so they
+# cut that block out; otherwise loading a test database would wipe mawjood.
+CREATE_BLOCK = re.compile(r"^-- \[create database\].*?^-- \[end create database\]\n",
+                          re.MULTILINE | re.DOTALL)
 
 # Asia/Riyadh is a fixed UTC+03:00 with no daylight saving, as in backend/app/core/clock.py.
 # A fixed offset also works on Windows, which has no IANA time zone database for zoneinfo.
@@ -41,6 +48,14 @@ def create_database(config: Config, name: str) -> None:
         f"CREATE DATABASE `{name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;", config)
 
 
+def sql_text(sql_file: Path) -> str:
+    """The file's SQL without the create-database block, so it runs in any database."""
+    text = CREATE_BLOCK.sub("", sql_file.read_text(encoding="utf-8"))
+    if re.search(r"\b(DROP|CREATE)\s+DATABASE\b|^\s*USE\s", text, re.IGNORECASE | re.MULTILINE):
+        raise MySQLError(f"{sql_file.name} names a database outside its [create database] block")
+    return text
+
+
 def load_files(config: Config, name: str) -> list[str]:
     """Load schema and seed; return any warnings MySQL reported.
 
@@ -49,7 +64,7 @@ def load_files(config: Config, name: str) -> list[str]:
     """
     warnings = []
     for sql_file in SQL_FILES:
-        output = run(sql_file.read_text(encoding="utf-8"), config, name, show_warnings=True)
+        output = run(sql_text(sql_file), config, name, show_warnings=True)
         warnings += [f"{sql_file.name}: {' '.join(row)}" for row in output
                      if row and row[0].startswith(("Warning", "Error"))]
     return warnings

@@ -46,17 +46,15 @@ MySQL Workbench for macOS: download it from <https://dev.mysql.com/downloads/wor
 
 ### Load the database
 
-The three files must run in this order, in one session:
-1. `db/create_database.sql` (drops and recreates the `mawjood` database);
-2. `db/schema.sql`;
-3. `db/seed.sql`.
+The two files must run in this order, in one session:
+1. `db/schema.sql` (drops and recreates the `mawjood` database, then creates the tables);
+2. `db/seed.sql`.
 
 **Option A: MySQL Workbench**
 1. Open your local connection (root).
-2. *File → Open SQL Script…* → `db/create_database.sql` → click the lightning bolt (Execute). The `USE mawjood;` at its end makes `mawjood` the default schema.
-3. Open `db/schema.sql` in the same connection and execute it.
-4. Open `db/seed.sql` and execute it.
-5. Refresh the *Schemas* panel: `mawjood` shows 15 tables. Check with `SELECT COUNT(*) FROM mawjood.users;`, which returns 16.
+2. *File → Open SQL Script…* → `db/schema.sql` → click the lightning bolt (Execute). Its `USE mawjood;` near the top makes `mawjood` the default schema.
+3. Open `db/seed.sql` in the same connection and execute it.
+4. Refresh the *Schemas* panel: `mawjood` shows 15 tables. Check with `SELECT COUNT(*) FROM mawjood.users;`, which returns 16.
 
 Workbench understands the `DELIMITER $$` lines around the triggers; don't remove them.
 
@@ -66,7 +64,6 @@ mysql -u root -p
 ```
 then at the `mysql>` prompt:
 ```sql
-SOURCE db/create_database.sql;
 SOURCE db/schema.sql;
 SOURCE db/seed.sql;
 ```

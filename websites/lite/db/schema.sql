@@ -1,8 +1,16 @@
 -- Mawjood Lite database schema (MySQL 8.0).
--- Run inside an empty mawjood_lite database (db/create_database.sql), then db/seed.sql.
+-- Run first, as root, then db/seed.sql in the same session.
+-- WARNING: deletes the existing mawjood_lite database and all its data.
 -- Creating the triggers needs root, or log_bin_trust_function_creators = 1.
 -- *_at columns are DATETIME in UTC; schedule times are TIME in Riyadh time.
 -- day_of_week: 0 = Sunday ... 4 = Thursday.
+
+-- [create database] scripts/reset_db.py removes this block and creates its own
+-- database under the name it was given (mawjood_lite_test, ...).
+DROP DATABASE IF EXISTS mawjood_lite;
+CREATE DATABASE mawjood_lite CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+USE mawjood_lite;
+-- [end create database]
 
 SET NAMES utf8mb4;
 SET time_zone = '+00:00';
