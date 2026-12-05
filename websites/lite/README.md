@@ -75,7 +75,7 @@ In MySQL Workbench or the `mysql` client, as root and in one session, run `db/sc
 
 ## SQL queries
 
-`db/queries.sql` holds the course's SQL work for Mawjood Lite's 13 tables: at least 5 queries and 2 aggregates per table, inner and outer joins, GROUP BY with HAVING, UNION, three views (`v_professor_current_status`, `v_professors_in_office_now`, `v_upcoming_appointments`) and a demo of the double-booking triggers. It changes no data: the demo runs inside a transaction that is rolled back. Its clock is frozen at the demo moment (Monday 2026-10-05 10:00 Riyadh); delete the `SET timestamp` line for the real time.
+`db/queries.sql` holds the course's SQL work for Mawjood Lite's 13 tables, kept short and simple: 7 queries per table (2 of them with aggregate functions), using WHERE, ORDER BY, LIKE, BETWEEN, IN, IS NULL, DISTINCT, UNION, inner and outer joins and GROUP BY with HAVING; two views (`v_professor_directory`, `v_upcoming_appointments`); and a demo of the double-booking trigger. It changes no data: the demo runs inside a transaction that is rolled back. Its clock is frozen at the demo moment (Monday 2026-10-05 10:00 Riyadh); delete the `SET timestamp` line for the real time.
 
 ```powershell
 Get-Content db\queries.sql | mysql -u root -p mawjood_lite
