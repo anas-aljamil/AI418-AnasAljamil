@@ -1,5 +1,5 @@
 /**
- * For screens outside the role tabs (a professor's profile, a conversation, notifications):
+ * For screens outside the role tabs (a professor's profile):
  * a visitor who is not signed in goes to sign-in and comes back here afterwards. The role
  * tabs have the same rule in their layouts. Without it these screens were blank pages.
  */

@@ -215,7 +215,7 @@ def update_professor(
 @router.delete("/professors/{professor_id}", status_code=204)
 def delete_professor(professor_id: int, db: Session = Depends(get_db)) -> Response:
     _get(db, Professor, professor_id, "Professor")
-    db.delete(db.get(User, professor_id))  # cascades to the profile, schedule, bookings, chats
+    db.delete(db.get(User, professor_id))  # cascades to the profile, schedule, bookings
     db.commit()
     return Response(status_code=204)
 

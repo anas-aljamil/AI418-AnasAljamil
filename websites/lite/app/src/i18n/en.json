@@ -61,8 +61,7 @@
     "loading": "Loading",
     "try_again": "Try again",
     "separator": ", ",
-    "cancel": "Cancel",
-    "confirm": "Confirm"
+    "cancel": "Cancel"
   },
   "sample": {
     "professor_name": "Dr. Noura Al-Harbi",
@@ -289,7 +288,6 @@
     "pin_failed": "Couldn't change the pin. Try again.",
     "offline": "You're offline. These statuses are from {{time}}.",
     "unreachable": "Can't reach the server. These statuses are from {{time}}.",
-    "load_failed": "Couldn't load your professors",
     "try_again": "Try again",
     "status_changed": "{{name}} is now {{status}}",
     "when_countdown": "{{when}}, {{countdown}}",
@@ -326,10 +324,6 @@
     "student": "Student",
     "professor": "Professor",
     "admin": "Administrator"
-  },
-  "staff": {
-    "title": "Your screens are on the way",
-    "body": "Professor and administrator screens arrive in the next version of the app. For now, you can sign out here."
   },
   "month": {
     "1": "January",
@@ -431,7 +425,6 @@
     "done": "Done",
     "option_taken": "{{time}}, booked",
     "option_past": "{{time}}, already passed",
-    "start": "Start",
     "length": "Length (optional)",
     "change_length": "Change length",
     "usual_length": "The suggested length",
@@ -443,7 +436,6 @@
     "shorter": "5 minutes shorter",
     "longer": "5 minutes longer",
     "minutes_chip": "{{minutes}} min",
-    "choose_start": "Choose a start time",
     "minutes_long": "{{minutes}} minutes",
     "wheel_hour": "Hour",
     "wheel_minutes": "Minutes",

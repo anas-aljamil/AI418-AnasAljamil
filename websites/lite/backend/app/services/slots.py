@@ -94,14 +94,3 @@ def booking_days(periods: list[PeriodLike], now: datetime) -> list[date]:
             days.append(day)
         day += timedelta(days=1)
     return days
-
-
-def free_starts(
-    periods: list[PeriodLike],
-    day: date,
-    now: datetime,
-    busy: list[tuple[datetime, datetime]],
-    minutes: int,
-) -> list[datetime]:
-    """The starts on a day where an appointment of this length fits."""
-    return [s.starts_at for s in day_slots(periods, day, now, busy) if s.max_minutes >= minutes]

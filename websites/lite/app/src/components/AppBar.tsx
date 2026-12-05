@@ -1,8 +1,8 @@
 /**
  * The app's name beside its door logo, at the top of each role's first screen (student Home,
  * professor My status, admin Overview), so the app is recognisable at a glance (owner request
- * 2026-11-11). Anything passed in (the notification bell) sits at the end edge. On the corridor
- * band it takes the band's colours.
+ * 2026-11-11). Anything passed in (the language button on sign-in) sits at the end edge. On
+ * the corridor band it takes the band's colours.
  */
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
