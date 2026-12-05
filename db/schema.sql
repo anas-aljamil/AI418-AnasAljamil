@@ -1,6 +1,7 @@
 -- =============================================================================
 -- Mawjood database schema (MySQL 8.0.16+, InnoDB, utf8mb4).
--- Run inside the mawjood database (db/create_database.sql), then db/seed.sql.
+-- Run first, as root, then db/seed.sql in the same session.
+-- WARNING: deletes the existing mawjood database and all its data.
 -- Creating the triggers needs root, or log_bin_trust_function_creators = 1.
 --
 -- Conventions:
@@ -10,6 +11,18 @@
 --     lists match exactly ('Student' is not 'student').
 --   * Derived values (live status, notification text) are not stored.
 -- =============================================================================
+
+-- [create database] scripts/reset_db.py removes this block and creates its own
+-- database under the name it was given (mawjood_test, mawjood_qa, ...).
+DROP DATABASE IF EXISTS mawjood;
+
+-- utf8mb4 stores every Arabic letter and emoji.
+CREATE DATABASE mawjood
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_0900_ai_ci;
+
+USE mawjood;
+-- [end create database]
 
 SET NAMES utf8mb4;
 SET time_zone = '+00:00';
