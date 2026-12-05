@@ -69,6 +69,10 @@ Leave out `--local` for a Cloudflare link, or use `--tailscale` for the fixed li
 
 `reset-database.cmd` puts `mawjood_lite` back to the demo data. It asks first, because everything changed on Mawjood Lite is lost. It never touches the full website's database. Stop Mawjood Lite before you run it. From a terminal: `py scripts/reset_db.py` (add `--rebase` to move the demo dates to this week).
 
+## Load the database by hand
+
+In MySQL Workbench or the `mysql` client, as root and in one session, run `db/schema.sql` and then `db/seed.sql`. `schema.sql` drops and recreates the `mawjood_lite` database first, so everything in it is lost. `reset-database.cmd` does the same and checks the result.
+
 ## SQL queries
 
 `db/queries.sql` holds the course's SQL work for Mawjood Lite's 13 tables: at least 5 queries and 2 aggregates per table, inner and outer joins, GROUP BY with HAVING, UNION, three views (`v_professor_current_status`, `v_professors_in_office_now`, `v_upcoming_appointments`) and a demo of the double-booking triggers. It changes no data: the demo runs inside a transaction that is rolled back. Its clock is frozen at the demo moment (Monday 2026-10-05 10:00 Riyadh); delete the `SET timestamp` line for the real time.
