@@ -1,7 +1,6 @@
 /**
- * The round marks at the start of a row: a person's photo or initials (conversations,
- * accounts) and an icon for a kind of thing (notifications). All are decorative: the row's own
- * text names the person or says what happened.
+ * The round mark at the start of a row: a person's photo or initials (accounts, admin lists).
+ * It is decorative: the row's own text names the person.
  */
 import type { ComponentType } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
@@ -29,7 +28,7 @@ export function initialsOf(name: string): string {
 }
 
 interface MarkProps {
-  /** Outlined and grey: an account that is not active, a notification already read. */
+  /** Outlined and grey: an account that is not active. */
   muted?: boolean;
   /** 40 by default; 56 beside a screen's heading. */
   size?: number;
@@ -97,16 +96,6 @@ export function PersonMark({
       aria-hidden
       style={[styles.mark, { width: size, height: size }]}
     />
-  );
-}
-
-/** An icon on the brand tint, for rows that are about a thing and not a person. */
-export function IconCircle({ icon: Icon, muted, size }: MarkProps & { icon: IconComponent }) {
-  const { colors } = useTheme();
-  return (
-    <Mark muted={muted} size={size}>
-      <Icon color={muted ? colors.muted : colors.primary} size={20} strokeWidth={1.75} />
-    </Mark>
   );
 }
 

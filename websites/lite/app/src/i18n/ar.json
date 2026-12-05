@@ -61,8 +61,7 @@
     "loading": "جارٍ التحميل",
     "try_again": "حاول مرة أخرى",
     "separator": "، ",
-    "cancel": "إلغاء",
-    "confirm": "تأكيد"
+    "cancel": "إلغاء"
   },
   "sample": {
     "professor_name": "د. نورة الحربي",
@@ -289,7 +288,6 @@
     "pin_failed": "تعذّر تغيير التثبيت. حاول مرة أخرى.",
     "offline": "أنت غير متصل. هذه الحالات من الساعة {{time}}.",
     "unreachable": "تعذّر الوصول إلى الخادم. هذه الحالات من الساعة {{time}}.",
-    "load_failed": "تعذّر تحميل أساتذتك",
     "try_again": "حاول مرة أخرى",
     "status_changed": "{{name}}: {{status}} الآن",
     "when_countdown": "{{when}}، {{countdown}}",
@@ -326,10 +324,6 @@
     "student": "طالب",
     "professor": "عضو هيئة تدريس",
     "admin": "مسؤول النظام"
-  },
-  "staff": {
-    "title": "شاشاتك قادمة قريبًا",
-    "body": "شاشات أعضاء هيئة التدريس والمسؤولين ستصل في الإصدار القادم من التطبيق. يمكنك الآن تسجيل الخروج من هنا."
   },
   "month": {
     "1": "يناير",
@@ -431,7 +425,6 @@
     "done": "تم",
     "option_taken": "{{time}}، محجوز",
     "option_past": "{{time}}، مضى وقته",
-    "start": "البداية",
     "length": "المدة (اختياري)",
     "change_length": "غيّر المدة",
     "usual_length": "المدة المقترحة",
@@ -443,7 +436,6 @@
     "shorter": "أقصر بخمس دقائق",
     "longer": "أطول بخمس دقائق",
     "minutes_chip": "{{minutes}} د",
-    "choose_start": "اختر وقت البداية",
     "minutes_long": "{{minutes}} دقيقة",
     "wheel_hour": "الساعة",
     "wheel_minutes": "الدقائق",

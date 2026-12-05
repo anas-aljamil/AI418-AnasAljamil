@@ -4,7 +4,7 @@ const expoConfig = require('eslint-config-expo/flat');
 
 module.exports = defineConfig([
   expoConfig,
-  { ignores: ['dist/*', 'dist-qa/*', '.expo/*'] },
+  { ignores: ['dist/*', '.expo/*'] },
   {
     // Design tokens live in src/theme (DESIGN.md Section 4): no raw colours in components.
     files: ['src/**/*.{ts,tsx}'],

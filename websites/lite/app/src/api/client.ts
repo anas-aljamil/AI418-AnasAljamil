@@ -40,10 +40,6 @@ export function setSessionExpiredHandler(handler: (() => void) | null) {
   onSessionExpired = handler;
 }
 
-export function hasAccessToken() {
-  return accessToken !== null;
-}
-
 async function send(path: string, method: string, body?: unknown): Promise<Response> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
