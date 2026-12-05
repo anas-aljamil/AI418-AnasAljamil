@@ -1,9 +1,10 @@
 -- Mawjood Lite database schema (MySQL 8.0).
 -- Run first, as root, then db/seed.sql in the same session.
 -- WARNING: deletes the existing mawjood_lite database and all its data.
--- Creating the triggers needs root, or log_bin_trust_function_creators = 1.
--- *_at columns are DATETIME in UTC; schedule times are TIME in Riyadh time.
+-- Times: *_at columns are UTC; start_time and end_time are Riyadh time.
 -- day_of_week: 0 = Sunday ... 4 = Thursday.
+-- The API checks formats and details (email, 15-minute steps, photo size, ...);
+-- the database keeps the keys and the main business rules.
 
 -- [create database] scripts/reset_db.py removes this block and creates its own
 -- database under the name it was given (mawjood_lite_test, ...).
@@ -32,7 +33,6 @@ CREATE TABLE departments (
 );
 
 -- Every account. Students and professors also have a row in their own table.
--- photo, photo_type and photo_updated_at are all set or all NULL.
 CREATE TABLE users (
     user_id           INT AUTO_INCREMENT PRIMARY KEY,
     email             VARCHAR(254) NOT NULL UNIQUE,
@@ -49,10 +49,7 @@ CREATE TABLE users (
     photo_updated_at  DATETIME     NULL,
     UNIQUE (user_id, role),  -- target of the students and professors foreign keys
     CHECK (role IN ('student', 'professor', 'admin')),
-    CHECK (preferred_locale IN ('ar', 'en')),
-    CHECK ((photo IS NULL) = (photo_type IS NULL) AND (photo IS NULL) = (photo_updated_at IS NULL)),
-    CHECK (photo_type IN ('image/jpeg', 'image/png', 'image/webp')),
-    CHECK (LENGTH(photo) <= 262144)  -- 256 KB
+    CHECK (preferred_locale IN ('ar', 'en'))
 );
 
 -- Office rooms; several professors may share one.
@@ -92,8 +89,7 @@ CREATE TABLE professors (
 );
 
 -- A professor's timetable: office_hours = In office, class = In class, meeting = Busy.
--- A row is weekly (day_of_week, optionally until ends_on) or happens once (on_date),
--- always Sunday to Thursday, on a 15-minute grid.
+-- A row is weekly (day_of_week, optionally until ends_on) or happens once (on_date).
 CREATE TABLE schedule_blocks (
     block_id      INT AUTO_INCREMENT PRIMARY KEY,
     professor_id  INT         NOT NULL,
@@ -108,12 +104,9 @@ CREATE TABLE schedule_blocks (
     UNIQUE (professor_id, on_date, start_time),
     FOREIGN KEY (professor_id) REFERENCES professors (professor_id) ON DELETE CASCADE,
     CHECK (kind IN ('office_hours', 'class', 'meeting')),
-    CHECK ((day_of_week IS NULL) <> (on_date IS NULL)),
     CHECK (day_of_week BETWEEN 0 AND 4),
-    CHECK (DAYOFWEEK(on_date) BETWEEN 1 AND 5),  -- MySQL: 1 = Sunday
-    CHECK (ends_on IS NULL OR day_of_week IS NOT NULL),
-    CHECK (start_time < end_time),
-    CHECK (TIME_TO_SEC(start_time) % 900 = 0 AND TIME_TO_SEC(end_time) % 900 = 0)
+    CHECK ((day_of_week IS NULL) <> (on_date IS NULL)),  -- weekly or once, not both
+    CHECK (start_time < end_time)
 );
 
 -- When a professor accepts bookings. No periods = cannot be booked.
@@ -129,12 +122,9 @@ CREATE TABLE booking_periods (
     UNIQUE (professor_id, day_of_week, start_time),
     UNIQUE (professor_id, on_date, start_time),
     FOREIGN KEY (professor_id) REFERENCES professors (professor_id) ON DELETE CASCADE,
-    CHECK ((day_of_week IS NULL) <> (on_date IS NULL)),
     CHECK (day_of_week BETWEEN 0 AND 4),
-    CHECK (DAYOFWEEK(on_date) BETWEEN 1 AND 5),
-    CHECK (ends_on IS NULL OR day_of_week IS NOT NULL),
-    CHECK (start_time < end_time),
-    CHECK (TIME_TO_SEC(start_time) % 900 = 0 AND TIME_TO_SEC(end_time) % 900 = 0)
+    CHECK ((day_of_week IS NULL) <> (on_date IS NULL)),
+    CHECK (start_time < end_time)
 );
 
 -- A date on which a weekly block or booking period does not happen. Exactly one of
@@ -167,10 +157,8 @@ CREATE TABLE status_overrides (
 
 -- A student's booking with a professor.
 -- pending -> approved | declined | cancelled; approved -> cancelled | completed | no_show.
--- proposed_*: another time the professor suggests, only while pending or approved.
--- active_slot is starts_at as text for pending and approved rows, else NULL. Its UNIQUE key
--- stops two active bookings at the same start, and the triggers below stop overlapping ones.
--- (Text, not DATETIME, because of a MySQL 8.0 generated-column bug.)
+-- proposed_*: another time the professor suggests. The triggers below stop two
+-- pending or approved appointments of one professor from overlapping.
 CREATE TABLE appointments (
     appointment_id      INT AUTO_INCREMENT PRIMARY KEY,
     student_id          INT          NOT NULL,
@@ -186,20 +174,11 @@ CREATE TABLE appointments (
     proposed_ends_at    DATETIME     NULL,
     created_at          DATETIME     NOT NULL DEFAULT (UTC_TIMESTAMP()),
     updated_at          DATETIME     NOT NULL DEFAULT (UTC_TIMESTAMP()),
-    active_slot         VARCHAR(19)  GENERATED ALWAYS AS (
-                            CASE WHEN status IN ('pending', 'approved')
-                                 THEN CAST(starts_at AS CHAR(19)) END) VIRTUAL,
-    UNIQUE (professor_id, active_slot),
     FOREIGN KEY (student_id) REFERENCES students (student_id) ON DELETE CASCADE,
     FOREIGN KEY (professor_id) REFERENCES professors (professor_id) ON DELETE CASCADE,
     CHECK (status IN ('pending', 'approved', 'declined', 'cancelled', 'completed', 'no_show')),
     CHECK (topic IN ('assignment', 'exam_review', 'advising', 'other')),
-    CHECK (ends_at > starts_at),
-    CHECK (decline_reason IS NULL OR status = 'declined'),
-    CHECK (cancel_reason IS NULL OR status = 'cancelled'),
-    CHECK ((proposed_starts_at IS NULL) = (proposed_ends_at IS NULL)),
-    CHECK (proposed_starts_at IS NULL
-           OR (proposed_ends_at > proposed_starts_at AND status IN ('pending', 'approved')))
+    CHECK (ends_at > starts_at)
 );
 
 -- Professors a student pinned to their home screen.
@@ -227,10 +206,11 @@ CREATE TABLE contact_messages (
 );
 
 -- Triggers. SIGNAL SQLSTATE '45000' rejects the row (MySQL error 1644).
+-- Creating them needs root, or log_bin_trust_function_creators = 1.
 DELIMITER $$
 
--- No double booking: an active appointment may not overlap another active one of the
--- same professor. Back-to-back times are fine.
+-- No double booking: a pending or approved appointment may not overlap another
+-- pending or approved one of the same professor. Back-to-back times are fine.
 CREATE TRIGGER trg_appointments_no_overlap_insert
 BEFORE INSERT ON appointments
 FOR EACH ROW
@@ -246,6 +226,7 @@ BEGIN
     END IF;
 END$$
 
+-- The same rule when an appointment moves or becomes active again.
 CREATE TRIGGER trg_appointments_no_overlap_update
 BEFORE UPDATE ON appointments
 FOR EACH ROW
@@ -262,21 +243,13 @@ BEGIN
     END IF;
 END$$
 
--- A skipped date has exactly one parent.
-CREATE TRIGGER trg_skipped_dates_one_parent_insert
+-- A skipped date belongs to exactly one block or one booking period.
+-- (Skipped dates are only added or deleted, never changed, so no UPDATE trigger.)
+CREATE TRIGGER trg_skipped_dates_one_parent
 BEFORE INSERT ON skipped_dates
 FOR EACH ROW
 BEGIN
-    IF (NEW.block_id IS NOT NULL) + (NEW.period_id IS NOT NULL) <> 1 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SKIP_PARENT: one block or one period';
-    END IF;
-END$$
-
-CREATE TRIGGER trg_skipped_dates_one_parent_update
-BEFORE UPDATE ON skipped_dates
-FOR EACH ROW
-BEGIN
-    IF (NEW.block_id IS NOT NULL) + (NEW.period_id IS NOT NULL) <> 1 THEN
+    IF (NEW.block_id IS NULL) = (NEW.period_id IS NULL) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SKIP_PARENT: one block or one period';
     END IF;
 END$$

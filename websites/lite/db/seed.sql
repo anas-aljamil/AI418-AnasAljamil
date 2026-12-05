@@ -29,25 +29,28 @@ INSERT INTO departments (department_id, college_id, code, name_ar, name_en) VALU
     (11, 3, 'MKT',  'التسويق',                        'Marketing'),
     (12, 3, 'IHM',  'إدارة الضيافة الدولية',          'International Hospitality Management');
 
+-- Every demo account has the same password, Mawjood-Demo-2026; this is its argon2 hash.
+SET @pw = '$argon2id$v=19$m=65536,t=3,p=4$iwU5PcxdfAi//aFShEBwNw$Xwh35LU5EynPNz3Nuhf2xaFoYJFmE3JEv04gBxktV4A';
+
 -- users (16): professors 1-8, students 9-15, admin 16. User 13 is deactivated.
 INSERT INTO users (user_id, email, password_hash, role, full_name_ar, full_name_en,
                    preferred_locale, is_active, created_at, updated_at) VALUES
-    (1,  'n.alharbi@university.example',    '$argon2id$v=19$m=65536,t=3,p=4$iwU5PcxdfAi//aFShEBwNw$Xwh35LU5EynPNz3Nuhf2xaFoYJFmE3JEv04gBxktV4A',  'professor', 'نورة الحربي',    'Noura Al-Harbi',    'ar', TRUE,  '2026-08-20 06:00:00', '2026-08-20 06:00:00'),
-    (2,  'k.alotaibi@university.example',   '$argon2id$v=19$m=65536,t=3,p=4$n5DW3Y2/+8X0PRDZpTOrkQ$cxsh60Qp8TPQr051JrEQbUTtc4e/bTfFpU7Eb56NzKc',  'professor', 'خالد العتيبي',   'Khalid Al-Otaibi',  'ar', TRUE,  '2026-08-20 06:05:00', '2026-08-20 06:05:00'),
-    (3,  'h.alqahtani@university.example',  '$argon2id$v=19$m=65536,t=3,p=4$rWR+vMqiUR2A3sktrbj8oQ$PDk/WpkhwmCO0+It0okmc3XEHLuEOlk7PFsC9rWnsJA',  'professor', 'هدى القحطاني',   'Huda Al-Qahtani',   'ar', TRUE,  '2026-08-20 06:10:00', '2026-09-02 08:00:00'),
-    (4,  'o.binsalem@university.example',   '$argon2id$v=19$m=65536,t=3,p=4$dWSCv3EuLEb6q4ta3DxKJA$3bfzXzdaLLE3R4LUt3cmJe53O0AoOdSNHy246sKhBUM',  'professor', 'عمر بن سالم',    'Omar Bin Salem',    'ar', TRUE,  '2026-08-20 06:15:00', '2026-08-20 06:15:00'),
-    (5,  'h.marsh@university.example',      '$argon2id$v=19$m=65536,t=3,p=4$FYUPhLCM9JLBRxhaByQ2Hg$2OdSYRRbCTMV6e2lbxuM3AOfPLi3J9sZpxqWJCgKysk',  'professor', 'هيلين مارش',     'Helen Marsh',       'en', TRUE,  '2026-08-20 06:20:00', '2026-08-20 06:20:00'),
-    (6,  'f.alzahrani@university.example',  '$argon2id$v=19$m=65536,t=3,p=4$LuEioX7d7Fop2iQnvn5FJQ$sR0T/GvDpLRKBEWRDDRdrGUZcUpeOiyTlD83qXzHUfw',  'professor', 'فيصل الزهراني',  'Faisal Al-Zahrani', 'ar', TRUE,  '2026-08-20 06:25:00', '2026-08-20 06:25:00'),
-    (7,  'r.aldosari@university.example',   '$argon2id$v=19$m=65536,t=3,p=4$KasLwthN/0+zhrBRNwkfqw$r1jxwflWeyjdRTuCPD9RaBOztOU922eNXu455IcgCng',  'professor', 'ريم الدوسري',    'Reem Al-Dosari',    'ar', TRUE,  '2026-08-20 06:30:00', '2026-08-20 06:30:00'),
-    (8,  't.haddad@university.example',     '$argon2id$v=19$m=65536,t=3,p=4$aUqHsk6dWx0VJdWN+/30dg$D6axsd/x9twcxoRVxFZ0N0ci/Cg/79UmE0aOnJFxIic',  'professor', 'طارق حداد',      'Tariq Haddad',      'en', TRUE,  '2026-08-20 06:35:00', '2026-08-20 06:35:00'),
-    (9,  's.almutairi@university.example',  '$argon2id$v=19$m=65536,t=3,p=4$xRr7Nri0sbfEdxmjIw5qdg$GB6PkCYjaLqde9DYYSuTVS41Ts5zcrA3JWQyETzXt5s',  'student',   'سعد المطيري',    'Saad Al-Mutairi',   'ar', TRUE,  '2026-08-25 09:00:00', '2026-08-25 09:00:00'),
-    (10, 'l.alshehri@university.example',   '$argon2id$v=19$m=65536,t=3,p=4$u/IxWi6OPilB7PSfIHvfGg$0Nda5bpZ0BbR0E7yemcTQqNldVVc+VI4nmoRZcoFGzU', 'student',   'لمى الشهري',     'Lama Al-Shehri',    'ar', TRUE,  '2026-08-25 09:10:00', '2026-08-25 09:10:00'),
-    (11, 'y.alghamdi@university.example',   '$argon2id$v=19$m=65536,t=3,p=4$Wv2eOSRwpt2i7wzyKUxFwQ$yKfUf8xVQnbUupGeV9oPb+yHDj+xtXNp5kM7Vc6LQVY', 'student',   'يوسف الغامدي',   'Yousef Al-Ghamdi',  'en', TRUE,  '2026-08-25 09:20:00', '2026-09-10 12:00:00'),
-    (12, 'm.alanazi@university.example',    '$argon2id$v=19$m=65536,t=3,p=4$meWDRSM1BiVa8Kh/n98Q+A$dQEdyAeDTE9a+WpF2k2GDRRt0eAgtOS371/3hwdr4+A', 'student',   'مها العنزي',     'Maha Al-Anazi',     'ar', TRUE,  '2026-08-25 09:30:00', '2026-08-25 09:30:00'),
-    (13, 'z.alshammari@university.example', '$argon2id$v=19$m=65536,t=3,p=4$3DPIuP9ndTNOjz/6qCKBUg$QERHWq346RfJFifYaSY6xd8Q8x9/n30STwCnA1P6Ec0', 'student',   'زياد الشمري',    'Ziyad Al-Shammari', 'ar', FALSE, '2026-08-25 09:40:00', '2026-09-30 10:00:00'),
-    (14, 's.collins@university.example',    '$argon2id$v=19$m=65536,t=3,p=4$xRTg6Oghoqd/9i9bYimBcw$7dtaOj19hIVQmF59dqDxdtYVK+DknERUB0UfNMBrrSc', 'student',   'سارة كولنز',     'Sarah Collins',     'en', TRUE,  '2026-08-25 09:50:00', '2026-08-25 09:50:00'),
-    (15, 'h.almansour@university.example',  '$argon2id$v=19$m=65536,t=3,p=4$qPgQVTxIsx4bPYJh9fcsTw$DfiAbtwfkhc03CPtj8qTBtjCZR0vdyYkjoFPEaVQvcA', 'student',   'حصة المنصور',    'Hessa Al-Mansour',  'ar', TRUE,  '2026-08-25 10:00:00', '2026-08-25 10:00:00'),
-    (16, 'admin@university.example',        '$argon2id$v=19$m=65536,t=3,p=4$Bg65xv6QMX4IglPnRqaq0g$+N/S0XtuiVZYCEacw5RXy52pgt0UYHRvpMj70b7IBAk', 'admin',     'سلمى الراشد',    'Salma Al-Rashid',   'ar', TRUE,  '2026-08-01 06:00:00', '2026-08-01 06:00:00');
+    (1,  'n.alharbi@university.example',    @pw, 'professor', 'نورة الحربي',    'Noura Al-Harbi',    'ar', TRUE,  '2026-08-20 06:00:00', '2026-08-20 06:00:00'),
+    (2,  'k.alotaibi@university.example',   @pw, 'professor', 'خالد العتيبي',   'Khalid Al-Otaibi',  'ar', TRUE,  '2026-08-20 06:05:00', '2026-08-20 06:05:00'),
+    (3,  'h.alqahtani@university.example',  @pw, 'professor', 'هدى القحطاني',   'Huda Al-Qahtani',   'ar', TRUE,  '2026-08-20 06:10:00', '2026-09-02 08:00:00'),
+    (4,  'o.binsalem@university.example',   @pw, 'professor', 'عمر بن سالم',    'Omar Bin Salem',    'ar', TRUE,  '2026-08-20 06:15:00', '2026-08-20 06:15:00'),
+    (5,  'h.marsh@university.example',      @pw, 'professor', 'هيلين مارش',     'Helen Marsh',       'en', TRUE,  '2026-08-20 06:20:00', '2026-08-20 06:20:00'),
+    (6,  'f.alzahrani@university.example',  @pw, 'professor', 'فيصل الزهراني',  'Faisal Al-Zahrani', 'ar', TRUE,  '2026-08-20 06:25:00', '2026-08-20 06:25:00'),
+    (7,  'r.aldosari@university.example',   @pw, 'professor', 'ريم الدوسري',    'Reem Al-Dosari',    'ar', TRUE,  '2026-08-20 06:30:00', '2026-08-20 06:30:00'),
+    (8,  't.haddad@university.example',     @pw, 'professor', 'طارق حداد',      'Tariq Haddad',      'en', TRUE,  '2026-08-20 06:35:00', '2026-08-20 06:35:00'),
+    (9,  's.almutairi@university.example',  @pw, 'student',   'سعد المطيري',    'Saad Al-Mutairi',   'ar', TRUE,  '2026-08-25 09:00:00', '2026-08-25 09:00:00'),
+    (10, 'l.alshehri@university.example',   @pw, 'student',   'لمى الشهري',     'Lama Al-Shehri',    'ar', TRUE,  '2026-08-25 09:10:00', '2026-08-25 09:10:00'),
+    (11, 'y.alghamdi@university.example',   @pw, 'student',   'يوسف الغامدي',   'Yousef Al-Ghamdi',  'en', TRUE,  '2026-08-25 09:20:00', '2026-09-10 12:00:00'),
+    (12, 'm.alanazi@university.example',    @pw, 'student',   'مها العنزي',     'Maha Al-Anazi',     'ar', TRUE,  '2026-08-25 09:30:00', '2026-08-25 09:30:00'),
+    (13, 'z.alshammari@university.example', @pw, 'student',   'زياد الشمري',    'Ziyad Al-Shammari', 'ar', FALSE, '2026-08-25 09:40:00', '2026-09-30 10:00:00'),
+    (14, 's.collins@university.example',    @pw, 'student',   'سارة كولنز',     'Sarah Collins',     'en', TRUE,  '2026-08-25 09:50:00', '2026-08-25 09:50:00'),
+    (15, 'h.almansour@university.example',  @pw, 'student',   'حصة المنصور',    'Hessa Al-Mansour',  'ar', TRUE,  '2026-08-25 10:00:00', '2026-08-25 10:00:00'),
+    (16, 'admin@university.example',        @pw, 'admin',     'سلمى الراشد',    'Salma Al-Rashid',   'ar', TRUE,  '2026-08-01 06:00:00', '2026-08-01 06:00:00');
 
 -- offices (8): office 6 is shared by professors 6 and 7; office 7 is empty.
 INSERT INTO offices (office_id, building_code, floor, room_number) VALUES
@@ -182,18 +185,25 @@ INSERT INTO status_overrides (override_id, professor_id, status, note, created_a
 -- appointments (10): 1-5 last week (closed), 6-10 next week. Student 9 has 2 active
 -- appointments with professor 1 (the limit). Professor 4 suggests another time for 10.
 INSERT INTO appointments (appointment_id, student_id, professor_id, starts_at, ends_at,
-                          status, topic, note, created_at, updated_at, decline_reason,
-                          cancel_reason, proposed_starts_at, proposed_ends_at) VALUES
-    (1,  9,  1, '2026-09-27 07:00:00', '2026-09-27 07:15:00', 'completed', 'assignment',  NULL,                              '2026-09-24 12:10:00', '2026-09-27 07:20:00', NULL, NULL, NULL, NULL),
-    (2,  10, 1, '2026-09-29 07:30:00', '2026-09-29 07:45:00', 'completed', 'exam_review', NULL,                              '2026-09-27 15:00:00', '2026-09-29 07:50:00', NULL, NULL, NULL, NULL),
-    (3,  13, 2, '2026-09-28 06:30:00', '2026-09-28 07:00:00', 'no_show',   'advising',    NULL,                              '2026-09-25 09:00:00', '2026-09-28 07:05:00', NULL, NULL, NULL, NULL),
-    (4,  11, 4, '2026-10-01 07:00:00', '2026-10-01 07:30:00', 'declined',  'advising',    'Choosing between two electives',  '2026-09-28 18:30:00', '2026-09-29 06:00:00', 'Elective advising is with the department coordinator this term.', NULL, NULL, NULL),
-    (5,  14, 5, '2026-09-30 09:15:00', '2026-09-30 09:30:00', 'cancelled', 'assignment',  NULL,                              '2026-09-27 10:00:00', '2026-09-29 16:00:00', NULL, NULL, NULL, NULL),
-    (6,  9,  1, '2026-10-11 07:30:00', '2026-10-11 07:45:00', 'approved',  'exam_review', 'مراجعة الفصلين الثالث والرابع',   '2026-09-30 15:00:00', '2026-09-30 16:20:00', NULL, NULL, NULL, NULL),
-    (7,  9,  1, '2026-10-13 07:00:00', '2026-10-13 07:15:00', 'pending',   'assignment',  NULL,                              '2026-10-01 13:05:00', '2026-10-01 13:05:00', NULL, NULL, NULL, NULL),
-    (8,  12, 3, '2026-10-12 07:00:00', '2026-10-12 07:15:00', 'pending',   'advising',    'اختيار المسار التخصصي',           '2026-10-01 09:40:00', '2026-10-01 09:40:00', NULL, NULL, NULL, NULL),
-    (9,  15, 7, '2026-10-12 07:30:00', '2026-10-12 08:00:00', 'approved',  'exam_review', NULL,                              '2026-09-30 11:00:00', '2026-09-30 14:00:00', NULL, NULL, NULL, NULL),
-    (10, 11, 4, '2026-10-13 10:30:00', '2026-10-13 11:00:00', 'pending',   'other',       'Feedback on my project proposal', '2026-10-01 19:15:00', '2026-10-01 19:15:00', NULL, NULL, '2026-10-15 07:00:00', '2026-10-15 07:30:00');
+                          status, topic, note, created_at, updated_at) VALUES
+    (1, 9, 1, '2026-09-27 07:00:00', '2026-09-27 07:15:00', 'completed', 'assignment', NULL, '2026-09-24 12:10:00', '2026-09-27 07:20:00'),
+    (2, 10, 1, '2026-09-29 07:30:00', '2026-09-29 07:45:00', 'completed', 'exam_review', NULL, '2026-09-27 15:00:00', '2026-09-29 07:50:00'),
+    (3, 13, 2, '2026-09-28 06:30:00', '2026-09-28 07:00:00', 'no_show', 'advising', NULL, '2026-09-25 09:00:00', '2026-09-28 07:05:00'),
+    (4, 11, 4, '2026-10-01 07:00:00', '2026-10-01 07:30:00', 'declined', 'advising', 'Choosing between two electives', '2026-09-28 18:30:00', '2026-09-29 06:00:00'),
+    (5, 14, 5, '2026-09-30 09:15:00', '2026-09-30 09:30:00', 'cancelled', 'assignment', NULL, '2026-09-27 10:00:00', '2026-09-29 16:00:00'),
+    (6, 9, 1, '2026-10-11 07:30:00', '2026-10-11 07:45:00', 'approved', 'exam_review', 'مراجعة الفصلين الثالث والرابع', '2026-09-30 15:00:00', '2026-09-30 16:20:00'),
+    (7, 9, 1, '2026-10-13 07:00:00', '2026-10-13 07:15:00', 'pending', 'assignment', NULL, '2026-10-01 13:05:00', '2026-10-01 13:05:00'),
+    (8, 12, 3, '2026-10-12 07:00:00', '2026-10-12 07:15:00', 'pending', 'advising', 'اختيار المسار التخصصي', '2026-10-01 09:40:00', '2026-10-01 09:40:00'),
+    (9, 15, 7, '2026-10-12 07:30:00', '2026-10-12 08:00:00', 'approved', 'exam_review', NULL, '2026-09-30 11:00:00', '2026-09-30 14:00:00'),
+    (10, 11, 4, '2026-10-13 10:30:00', '2026-10-13 11:00:00', 'pending', 'other', 'Feedback on my project proposal', '2026-10-01 19:15:00', '2026-10-01 19:15:00');
+
+-- Appointment 4 was declined with a reason; for appointment 10 the professor suggests another time.
+UPDATE appointments
+SET decline_reason = 'Elective advising is with the department coordinator this term.'
+WHERE appointment_id = 4;
+UPDATE appointments
+SET proposed_starts_at = '2026-10-15 07:00:00', proposed_ends_at = '2026-10-15 07:30:00'
+WHERE appointment_id = 10;
 
 -- pins (8): students 12, 13 and 15 have none (empty home screen).
 INSERT INTO pins (student_id, professor_id) VALUES

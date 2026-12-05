@@ -46,7 +46,7 @@ def test_slot_cannot_be_double_booked(client, auth):
 
 
 def test_database_rejects_double_booking_even_without_the_api(db):
-    """The API pre-checks; the trigger and unique index are the backstop (CLAUDE.md section 4)."""
+    """The API pre-checks; the overlap trigger is the backstop (CLAUDE.md section 4)."""
     for start, end in [
         ("2026-10-11 07:30:00", "2026-10-11 07:45:00"),  # same start
         ("2026-10-11 07:20:00", "2026-10-11 07:35:00"),
