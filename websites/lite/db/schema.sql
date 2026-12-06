@@ -42,12 +42,11 @@ CREATE TABLE users (
     full_name_en      VARCHAR(100) NOT NULL,
     preferred_locale  CHAR(2)      NOT NULL DEFAULT 'ar',
     is_active         BOOLEAN      NOT NULL DEFAULT TRUE,
-    created_at        DATETIME     NOT NULL DEFAULT (UTC_TIMESTAMP()),
-    updated_at        DATETIME     NOT NULL DEFAULT (UTC_TIMESTAMP()),
+    created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     photo             MEDIUMBLOB   NULL,
     photo_type        VARCHAR(10)  NULL,
     photo_updated_at  DATETIME     NULL,
-    UNIQUE (user_id, role),  -- target of the students and professors foreign keys
     CHECK (role IN ('student', 'professor', 'admin')),
     CHECK (preferred_locale IN ('ar', 'en'))
 );
@@ -61,27 +60,25 @@ CREATE TABLE offices (
     UNIQUE (building_code, room_number)
 );
 
--- role is a fixed value, so the foreign key (student_id, role) only accepts student accounts.
+-- A student account's study details. student_id is the user_id of that account.
 CREATE TABLE students (
     student_id     INT PRIMARY KEY,
-    role           VARCHAR(10) GENERATED ALWAYS AS ('student') STORED NOT NULL,
     university_no  VARCHAR(12) NOT NULL UNIQUE,
     department_id  INT         NOT NULL,
     study_year     TINYINT     NOT NULL DEFAULT 1,
-    FOREIGN KEY (student_id, role) REFERENCES users (user_id, role) ON DELETE CASCADE,
+    FOREIGN KEY (student_id) REFERENCES users (user_id) ON DELETE CASCADE,
     FOREIGN KEY (department_id) REFERENCES departments (department_id),
     CHECK (study_year BETWEEN 1 AND 6)
 );
 
--- Same guard as students, for professor accounts.
+-- A professor account's details. professor_id is the user_id of that account.
 CREATE TABLE professors (
     professor_id   INT PRIMARY KEY,
-    role           VARCHAR(10) GENERATED ALWAYS AS ('professor') STORED NOT NULL,
     department_id  INT         NOT NULL,
     office_id      INT         NULL,
     honorific      VARCHAR(5)  NOT NULL DEFAULT 'dr',
     academic_rank  VARCHAR(20) NOT NULL DEFAULT 'assistant_professor',
-    FOREIGN KEY (professor_id, role) REFERENCES users (user_id, role) ON DELETE CASCADE,
+    FOREIGN KEY (professor_id) REFERENCES users (user_id) ON DELETE CASCADE,
     FOREIGN KEY (department_id) REFERENCES departments (department_id),
     FOREIGN KEY (office_id) REFERENCES offices (office_id) ON DELETE SET NULL,
     CHECK (honorific IN ('dr', 'prof', 'mr', 'ms', 'eng')),
@@ -127,9 +124,8 @@ CREATE TABLE booking_periods (
     CHECK (start_time < end_time)
 );
 
--- A date on which a weekly block or booking period does not happen. Exactly one of
--- block_id and period_id is set: a trigger checks it, because MySQL forbids a CHECK on
--- a column with ON DELETE CASCADE.
+-- A date on which a weekly block or booking period does not happen.
+-- Exactly one of block_id and period_id is set (the API makes sure).
 CREATE TABLE skipped_dates (
     skip_id    INT AUTO_INCREMENT PRIMARY KEY,
     block_id   INT  NULL,
@@ -148,7 +144,7 @@ CREATE TABLE status_overrides (
     professor_id  INT         NOT NULL,
     status        VARCHAR(10) NOT NULL,
     note          VARCHAR(60) NULL,
-    created_at    DATETIME    NOT NULL DEFAULT (UTC_TIMESTAMP()),
+    created_at    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     expires_at    DATETIME    NULL,
     FOREIGN KEY (professor_id) REFERENCES professors (professor_id) ON DELETE CASCADE,
     CHECK (status IN ('in_office', 'in_class', 'busy', 'away')),
@@ -158,7 +154,7 @@ CREATE TABLE status_overrides (
 -- A student's booking with a professor.
 -- pending -> approved | declined | cancelled; approved -> cancelled | completed | no_show.
 -- proposed_*: another time the professor suggests. The triggers below stop two
--- pending or approved appointments of one professor from overlapping.
+-- active (pending or approved) appointments of one professor from overlapping.
 CREATE TABLE appointments (
     appointment_id      INT AUTO_INCREMENT PRIMARY KEY,
     student_id          INT          NOT NULL,
@@ -172,8 +168,8 @@ CREATE TABLE appointments (
     cancel_reason       VARCHAR(200) NULL,
     proposed_starts_at  DATETIME     NULL,
     proposed_ends_at    DATETIME     NULL,
-    created_at          DATETIME     NOT NULL DEFAULT (UTC_TIMESTAMP()),
-    updated_at          DATETIME     NOT NULL DEFAULT (UTC_TIMESTAMP()),
+    created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (student_id) REFERENCES students (student_id) ON DELETE CASCADE,
     FOREIGN KEY (professor_id) REFERENCES professors (professor_id) ON DELETE CASCADE,
     CHECK (status IN ('pending', 'approved', 'declined', 'cancelled', 'completed', 'no_show')),
@@ -199,58 +195,53 @@ CREATE TABLE contact_messages (
     sender_email  VARCHAR(254)  NOT NULL,
     topic         VARCHAR(10)   NOT NULL DEFAULT 'other',
     body          VARCHAR(1000) NOT NULL,
-    created_at    DATETIME      NOT NULL DEFAULT (UTC_TIMESTAMP()),
+    created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     handled_at    DATETIME      NULL,
     FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE SET NULL,
     CHECK (topic IN ('account', 'problem', 'idea', 'other'))
 );
 
--- Triggers. SIGNAL SQLSTATE '45000' rejects the row (MySQL error 1644).
--- Creating them needs root, or log_bin_trust_function_creators = 1.
+-- Triggers: SQL that MySQL runs by itself before a row is saved.
+-- DELIMITER $$ lets the trigger body contain ; (the trigger ends at END$$).
+-- SIGNAL SQLSTATE '45000' stops the INSERT or UPDATE with an error (MySQL error 1644).
+-- Creating triggers needs root, or log_bin_trust_function_creators = 1.
 DELIMITER $$
 
--- No double booking: a pending or approved appointment may not overlap another
--- pending or approved one of the same professor. Back-to-back times are fine.
+-- No double booking: a new active appointment may not overlap another active
+-- appointment of the same professor. Back-to-back times are fine (10:00-10:15, 10:15-10:30).
 CREATE TRIGGER trg_appointments_no_overlap_insert
 BEFORE INSERT ON appointments
 FOR EACH ROW
 BEGIN
-    IF NEW.status IN ('pending', 'approved') AND EXISTS (
-        SELECT 1 FROM appointments AS a
-        WHERE a.professor_id = NEW.professor_id
-          AND a.status IN ('pending', 'approved')
-          AND a.starts_at < NEW.ends_at
-          AND NEW.starts_at < a.ends_at
-    ) THEN
+    DECLARE overlaps INT;
+    -- NEW is the row about to be saved. Two times overlap when each starts before the other ends.
+    SELECT COUNT(*) INTO overlaps
+    FROM appointments
+    WHERE professor_id = NEW.professor_id
+      AND status IN ('pending', 'approved')
+      AND starts_at < NEW.ends_at
+      AND ends_at > NEW.starts_at;
+    IF NEW.status IN ('pending', 'approved') AND overlaps > 0 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SLOT_TAKEN: overlapping appointment';
     END IF;
 END$$
 
--- The same rule when an appointment moves or becomes active again.
+-- The same rule when an appointment changes (a new time, or active again).
+-- The appointment itself is left out, so it does not overlap with itself.
 CREATE TRIGGER trg_appointments_no_overlap_update
 BEFORE UPDATE ON appointments
 FOR EACH ROW
 BEGIN
-    IF NEW.status IN ('pending', 'approved') AND EXISTS (
-        SELECT 1 FROM appointments AS a
-        WHERE a.professor_id = NEW.professor_id
-          AND a.appointment_id <> NEW.appointment_id
-          AND a.status IN ('pending', 'approved')
-          AND a.starts_at < NEW.ends_at
-          AND NEW.starts_at < a.ends_at
-    ) THEN
+    DECLARE overlaps INT;
+    SELECT COUNT(*) INTO overlaps
+    FROM appointments
+    WHERE professor_id = NEW.professor_id
+      AND appointment_id <> NEW.appointment_id
+      AND status IN ('pending', 'approved')
+      AND starts_at < NEW.ends_at
+      AND ends_at > NEW.starts_at;
+    IF NEW.status IN ('pending', 'approved') AND overlaps > 0 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SLOT_TAKEN: overlapping appointment';
-    END IF;
-END$$
-
--- A skipped date belongs to exactly one block or one booking period.
--- (Skipped dates are only added or deleted, never changed, so no UPDATE trigger.)
-CREATE TRIGGER trg_skipped_dates_one_parent
-BEFORE INSERT ON skipped_dates
-FOR EACH ROW
-BEGIN
-    IF (NEW.block_id IS NULL) = (NEW.period_id IS NULL) THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SKIP_PARENT: one block or one period';
     END IF;
 END$$
 

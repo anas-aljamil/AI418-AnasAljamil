@@ -1,19 +1,16 @@
 """SQLAlchemy models mapped onto the tables created by db/schema.sql.
 
-db/schema.sql is the source of truth (constraints, triggers, generated columns);
-the app never creates tables. tests/test_schema_sync.py checks these models
-against the live MySQL schema column by column.
+db/schema.sql is the source of truth (constraints and triggers);
+the app never creates tables.
 """
 
 from datetime import date, datetime, time
 
 from sqlalchemy import (
     Boolean,
-    Computed,
     Date,
     DateTime,
     ForeignKey,
-    ForeignKeyConstraint,
     Integer,
     LargeBinary,
     String,
@@ -55,8 +52,8 @@ class User(Base):
     full_name_en: Mapped[str] = mapped_column(String(100))
     preferred_locale: Mapped[str] = mapped_column(String(2), server_default="ar")
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="1")
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default="(UTC_TIMESTAMP())")
-    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default="(UTC_TIMESTAMP())")
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default="CURRENT_TIMESTAMP")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default="CURRENT_TIMESTAMP")
     # Optional profile photo (2026-11-18). The image is loaded only when read (deferred), so
     # every query that touches users, and the professors that join them, stays small.
     photo: Mapped[bytes | None] = mapped_column(LargeBinary(16_777_215), deferred=True)
@@ -74,34 +71,25 @@ class Office(Base):
 
 class Student(Base):
     __tablename__ = "students"
-    student_id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # Stored generated constant; part of the composite FK to users (user_id, role).
-    role: Mapped[str] = mapped_column(String(10), Computed("'student'", persisted=True))
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"), primary_key=True)
     university_no: Mapped[str] = mapped_column(String(12))
     department_id: Mapped[int] = mapped_column(ForeignKey("departments.department_id"))
     study_year: Mapped[int] = mapped_column(Integer, server_default="1")
-    __table_args__ = (ForeignKeyConstraint(["student_id", "role"], ["users.user_id", "users.role"]),)
 
-    # The composite FK also covers role, so the join is spelled out; writes go through ids.
-    user: Mapped[User] = relationship(
-        primaryjoin="Student.student_id == foreign(User.user_id)", viewonly=True, lazy="joined"
-    )
+    # Read-only: writes go through the ids.
+    user: Mapped[User] = relationship(viewonly=True, lazy="joined")
     department: Mapped[Department] = relationship()
 
 
 class Professor(Base):
     __tablename__ = "professors"
-    professor_id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    role: Mapped[str] = mapped_column(String(10), Computed("'professor'", persisted=True))
+    professor_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"), primary_key=True)
     department_id: Mapped[int] = mapped_column(ForeignKey("departments.department_id"))
     office_id: Mapped[int | None] = mapped_column(ForeignKey("offices.office_id"))
     honorific: Mapped[str] = mapped_column(String(5), server_default="dr")
     academic_rank: Mapped[str] = mapped_column(String(20), server_default="assistant_professor")
-    __table_args__ = (ForeignKeyConstraint(["professor_id", "role"], ["users.user_id", "users.role"]),)
 
-    user: Mapped[User] = relationship(
-        primaryjoin="Professor.professor_id == foreign(User.user_id)", viewonly=True, lazy="joined"
-    )
+    user: Mapped[User] = relationship(viewonly=True, lazy="joined")
     department: Mapped[Department] = relationship()
     office: Mapped[Office | None] = relationship()
     blocks: Mapped[list["ScheduleBlock"]] = relationship(
@@ -166,7 +154,7 @@ class BookingPeriod(Base):
 
 class SkippedDate(Base):
     """One date on which a weekly block or booking period does not happen; exactly one of
-    the two ids is set (database triggers)."""
+    the two ids is set (the API sets one)."""
 
     __tablename__ = "skipped_dates"
     skip_id: Mapped[int] = mapped_column(Integer, primary_key=True)
