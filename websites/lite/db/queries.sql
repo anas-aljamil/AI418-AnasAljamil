@@ -3,7 +3,8 @@
 -- Run inside the mawjood_lite database after schema.sql and seed.sql:
 --     mysql -u root -p mawjood_lite < db/queries.sql
 -- 7 queries per table (2 of them with aggregate functions), 2 views and a demo
--- of the double-booking trigger. It changes no data: the demo is rolled back.
+-- of the double-booking trigger. It changes no data. The last statement fails on
+-- purpose: it shows the trigger refusing a double booking.
 -- The clock is frozen at Monday 2026-10-05 07:00 UTC (10:00 Riyadh), the demo
 -- moment of the seed. Delete the SET timestamp line to use the real time.
 -- =============================================================================
@@ -496,41 +497,29 @@ LEFT JOIN users AS u ON u.user_id = cm.user_id;
 -- 15. double-booking trigger demo
 -- =============================================================================
 
--- T1. Remove a demo procedure left from an earlier run.
-DROP PROCEDURE IF EXISTS demo_double_booking;
+-- Appointment 6 is professor 1's booking on 2026-10-11 07:30-07:45 UTC.
 
--- T2. Book two times next to appointment 6 (professor 1, 2026-10-11 07:30-07:45),
--- then roll back. The handler turns the trigger's error into a result row.
-DELIMITER $$
-CREATE PROCEDURE demo_double_booking()
-BEGIN
-    DECLARE overlapping, back_to_back VARCHAR(255) DEFAULT 'accepted';
-    DECLARE outcome VARCHAR(255);
-    DECLARE CONTINUE HANDLER FOR SQLEXCEPTION
-        GET DIAGNOSTICS CONDITION 1 outcome = MESSAGE_TEXT;
+-- T1. Start a transaction, so the demo can be undone.
+START TRANSACTION;
 
-    START TRANSACTION;
-    SET outcome = 'accepted';
-    INSERT INTO appointments (student_id, professor_id, starts_at, ends_at)
-    VALUES (10, 1, '2026-10-11 07:40:00', '2026-10-11 07:55:00');
-    SET overlapping = outcome;
+-- T2. A booking right after it (07:45-08:00): the trigger accepts it.
+INSERT INTO appointments (student_id, professor_id, starts_at, ends_at)
+VALUES (10, 1, '2026-10-11 07:45:00', '2026-10-11 08:00:00');
 
-    SET outcome = 'accepted';
-    INSERT INTO appointments (student_id, professor_id, starts_at, ends_at)
-    VALUES (10, 1, '2026-10-11 07:45:00', '2026-10-11 08:00:00');
-    SET back_to_back = outcome;
-    ROLLBACK;
+-- T3. Professor 1's bookings that morning: appointment 6 and the new one.
+SELECT appointment_id, student_id, starts_at, ends_at, status
+FROM appointments
+WHERE professor_id = 1
+  AND starts_at BETWEEN '2026-10-11 00:00:00' AND '2026-10-11 23:59:59'
+ORDER BY starts_at;
 
-    SELECT '07:40-07:55, overlaps appointment 6' AS attempt, overlapping AS outcome
-    UNION ALL
-    SELECT '07:45-08:00, right after it', back_to_back;
-END$$
-DELIMITER ;
-
--- T3. Run the demo: the overlap is rejected, the back-to-back time is accepted.
-CALL demo_double_booking();
-
--- T4. Remove the demo procedure.
-DROP PROCEDURE demo_double_booking;
+-- T4. Undo the demo booking.
+ROLLBACK;
 
 SET timestamp = DEFAULT;
+
+-- T5. A booking that overlaps appointment 6 (07:40-07:55): the trigger refuses it with
+-- "Error 1644: SLOT_TAKEN: overlapping appointment", and nothing is saved.
+-- This error is expected. It is the last statement, so the rest of the file has already run.
+INSERT INTO appointments (student_id, professor_id, starts_at, ends_at)
+VALUES (10, 1, '2026-10-11 07:40:00', '2026-10-11 07:55:00');

@@ -1,7 +1,6 @@
 """Booking and the appointment lifecycle (CLAUDE.md section 4).
 
-Rules enforced here, before the database's own guards (unique active-slot
-index and overlap triggers) act as the backstop:
+Rules enforced here, before the database's overlap triggers act as the backstop:
 * the start is on a 5-minute grid, in the future and inside the booking window;
   the length is any number of 5-minute steps (the professor's usual length by
   default), and the whole appointment must fit inside one of the professor's
