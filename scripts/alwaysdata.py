@@ -212,7 +212,12 @@ def rebase_sql(schema: str, weeks: int) -> str:
 def load_sql() -> str:
     schema = (DB / "schema.sql").read_text(encoding="utf-8")
     seed = (DB / "seed.sql").read_text(encoding="utf-8")
-    return "\n".join([mariadb_schema(schema), seed, rebase_sql(schema, weeks_to_current())])
+    # The panel creates the database without asking for a collation, and the tables inherit
+    # the database's: set it first, so text folds Arabic and English as it does on MySQL.
+    collation = f"ALTER DATABASE CHARACTER SET utf8mb4 COLLATE {MARIADB_AI};"
+    return "\n".join(
+        [collation, mariadb_schema(schema), seed, rebase_sql(schema, weeks_to_current())]
+    )
 
 
 def client_config(settings: dict[str, str]) -> bytes:
