@@ -40,6 +40,20 @@ const fontFaces = FACES.map(
     `@font-face{font-family:"${face}";src:url("/fonts/${face}.woff2") format("woff2");font-display:swap}`,
 ).join('');
 
+/**
+ * The first screen of the browser build, drawn by the HTML itself (2026-12-09, owner request
+ * "faster first paint"). The exported pages carry no app content: the root layout waits for the
+ * saved language, and the right language, direction, theme and sign-in are only known in the
+ * browser. So until the app draws, the page shows what the phone app's splash shows (app.json
+ * expo-splash-screen): the page colour of the system theme with the door icon in the middle,
+ * instead of a blank white page. The root layout removes it once the app has drawn
+ * (removeBootScreen). Hidden from screen readers; the app's own heading follows.
+ */
+const bootScreen =
+  `#boot{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;` +
+  `justify-content:center;background:${palettes.light.bg}}` +
+  `@media (prefers-color-scheme: dark){#boot{background:${palettes.dark.bg}}}`;
+
 export default function Root({ children }: PropsWithChildren) {
   const { htmlAttributes, bodyAttributes, headNodes, bodyNodes } = useServerDocumentContext();
   return (
@@ -69,11 +83,15 @@ export default function Root({ children }: PropsWithChildren) {
         />
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content={palettes.dark.bg} />
 
+        <style dangerouslySetInnerHTML={{ __html: bootScreen }} />
         <ScrollViewStyleReset />
         <style dangerouslySetInnerHTML={{ __html: fontFaces }} />
         {headNodes}
       </head>
       <body {...bodyAttributes}>
+        <div id="boot" aria-hidden="true">
+          <img src="/splash-icon.png" width={120} height={120} alt="" />
+        </div>
         {children}
         {bodyNodes}
       </body>
