@@ -31,8 +31,11 @@ Checked on 2026-12-09 on this computer with MySQL 8.0 (MariaDB is not installed 
 rewritten schema and seed load with all six triggers; a lower-case college code and a student
 turned admin are refused; every date of the seed lands on the same day as with
 `scripts/reset_db.py --rebase` (all 15 tables); sign-in, sign-up, pins and booking work through
-the API, and a second booking at the same time gets `SLOT_TAKEN`. The first real MariaDB load
-is step 4: it prints the number of triggers it created.
+the API, and a second booking at the same time gets `SLOT_TAKEN`. Then on the live account (MariaDB 11.8, Python 3.12.16): the load created
+16 users, 10 appointments and all 6 triggers; https://mawjood.alwaysdata.net answers over HTTPS
+(plain HTTP is sent there with a 301); a seed student signs in, an Arabic search finds Dr. Omar,
+a booking succeeds, a second student's booking at the same time gets `SLOT_TAKEN`, and the
+booking was then cancelled.
 
 ## 1. Create the account (once, about 5 minutes)
 

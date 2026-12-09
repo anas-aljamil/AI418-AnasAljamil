@@ -353,7 +353,8 @@ def cmd_deploy(settings: dict[str, str], force_build: bool) -> None:
             ".venv/bin/python -c 'import sys; assert sys.version_info >= (3, 12), sys.version'; "
             ".venv/bin/python -m pip install --quiet --disable-pip-version-check -e .; "
             # The site starts again by itself on the next request, now with the new code.
-            'pkill -u "$(id -u)" -f "uvicorn app.main:app" || true'
+            # [u]vicorn: the pattern must not match this shell's own command line.
+            'pkill -u "$(id -u)" -f "[u]vicorn app.main:app" || true'
         ),
         stdin=tar_bytes(files),
     )
