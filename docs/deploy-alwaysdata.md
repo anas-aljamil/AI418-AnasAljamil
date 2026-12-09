@@ -1,0 +1,129 @@
+# Mawjood always running, on alwaysdata
+
+One free account at alwaysdata (no card, no time limit) runs everything: the site, the API, the
+database and HTTPS, at a fixed address, `https://<account>.alwaysdata.net`, whether this computer
+is on or not. Owner decision 2026-12-09: free, no card, one service.
+
+| What                     | Where                                                                 |
+| ------------------------ | --------------------------------------------------------------------- |
+| Site and API             | one "User program" site running uvicorn, the same code as here        |
+| Database                 | MariaDB on alwaysdata, loaded from `db/schema.sql` and `db/seed.sql`  |
+| HTTPS                    | alwaysdata's own certificate for `*.alwaysdata.net`                   |
+| Updating it              | `py scripts/alwaysdata.py deploy` on this computer                    |
+
+The free plan gives 1 GB of disk and 256 MB of memory; Mawjood uses about 150 MB of disk.
+
+## What is different from this computer
+
+- **MariaDB instead of MySQL 8.0.** The server gets a copy of `db/schema.sql` with three
+  MySQL-only details rewritten (`py scripts/alwaysdata.py schema` prints it): the collation
+  names, `REGEXP_LIKE` (written as `REGEXP '(?-i)...'`, the same case-sensitive test) and the
+  generated `role` constants of `students` and `professors` (a `NOT NULL DEFAULT` with a `CHECK`
+  instead). Every table, key, `CHECK` and all six triggers are kept, including the two that stop
+  double booking. `db/schema.sql`, `db/queries.sql` and the graded deliverables stay MySQL 8.0.
+- **Its own data.** The server database starts from the seed, moved to the current week, and
+  is not linked to the `mawjood` database on this computer.
+- **Public rules apply.** Every request reaches the API through alwaysdata's proxy, so it is
+  treated like the public link: the demo password works for the seed students and professors
+  (and the Demo buttons on sign-in), not for the admin (step 6).
+
+Checked on 2026-12-09 on this computer with MySQL 8.0 (MariaDB is not installed here): the
+rewritten schema and seed load with all six triggers; a lower-case college code and a student
+turned admin are refused; every date of the seed lands on the same day as with
+`scripts/reset_db.py --rebase` (all 15 tables); sign-in, sign-up, pins and booking work through
+the API, and a second booking at the same time gets `SLOT_TAKEN`. The first real MariaDB load
+is step 4: it prints the number of triggers it created.
+
+## 1. Create the account (once, about 5 minutes)
+
+1. Open https://www.alwaysdata.com/en/register/ and choose the **Free** plan. No card is asked.
+2. The account name you choose becomes the address: `mawjood` gives
+   `https://mawjood.alwaysdata.net`. If it is taken, pick another (for example `mawjood-upm`).
+
+## 2. Set up the site in the panel (once)
+
+1. **Environment > Python**: choose **3.12**.
+2. **Databases > MariaDB**: add a database (for example `<account>_mawjood`) and a user with
+   **Full access** to it. Choose MariaDB **11.4** or newer if the panel asks. Write down the
+   database name, the user name and the password.
+3. **Web > Sites**: edit the default site (or add one) for `<account>.alwaysdata.net`:
+   - **Type**: User program.
+   - **Command**:
+     `/home/<account>/mawjood/backend/.venv/bin/python -m uvicorn app.main:app --host $IP --port $PORT --proxy-headers --forwarded-allow-ips '*'`
+     Check the help text under the field: it names the address and port to listen on. If it
+     uses other names than `$IP` and `$PORT`, use those.
+   - **Working directory**: `/home/<account>/mawjood/backend`
+   - **⚙ > Advanced > Idle time**: `0`, so the site is never stopped for lack of visits
+     (alwaysdata's default stops it after 30 quiet minutes; it would start again on the next
+     visit, a few seconds later).
+   - **⚙ > SSL**: tick **Force HTTPS**.
+   - Save. The site shows an error until step 5 has uploaded the code; that is expected.
+
+`--forwarded-allow-ips '*'` is safe here: only alwaysdata's proxy reaches the program, and it
+removes any `X-Forwarded-For` a visitor sends and writes the visitor's real address (alwaysdata
+documentation, HTTP stack), which the API uses for its rate limits.
+
+## 3. Settings on this computer (once)
+
+Copy `.env.alwaysdata.example` to `.env.alwaysdata` (it is never committed) and fill in
+`ALWAYSDATA_ACCOUNT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` from step 2.
+
+## 4. Let this computer in, and load the database (once)
+
+Run these from the repository folder, one after the other:
+
+```powershell
+py scripts/alwaysdata.py key
+```
+
+It makes an SSH key for Mawjood (`~/.ssh/mawjood_alwaysdata`) and asks the password of your
+alwaysdata account once. If the password is refused, add the printed key in the panel under
+**Remote access > SSH/SFTP > SSH keys > Add an SSH key**, and run the command again.
+
+```powershell
+py scripts/alwaysdata.py database
+```
+
+It asks you to type the account name, because it replaces everything in that database with
+the seed. It ends with the number of users, appointments and triggers (16, 10 and 6).
+
+## 5. Put the site online (first time and after every change)
+
+```powershell
+py scripts/alwaysdata.py deploy
+```
+
+It builds the browser version (into `app/dist-alwaysdata`, with the Demo buttons on sign-in),
+uploads it with the API, installs what the API needs on the server, restarts the site and waits
+until `https://<account>.alwaysdata.net/api/v1/health` answers. Add `--build` to rebuild the
+browser version even when no app file changed.
+
+It uploads the code as it is in this folder, so deploy from `main` after a pull request is
+merged.
+
+## 6. Give the admin a private password (once, and after every database reload)
+
+```powershell
+py scripts/alwaysdata.py password admin@university.example
+```
+
+You type the new password on the server, hidden. Seed students and professors keep the demo
+password, so anyone can try Mawjood with the Demo buttons.
+
+## Every day
+
+Nothing. The site, the API and the database run on alwaysdata's servers. Free plans have no
+uptime promise ("no guarantee that an application runs permanently", alwaysdata documentation);
+if the site ever shows an error, press **Restart** under **Web > Sites**, or run step 5 again.
+Logs are under **Logs > Sites** in the panel. alwaysdata keeps 3 days of backups.
+
+## When something goes wrong
+
+| What you see                                    | What to do                                                    |
+| ----------------------------------------------- | ------------------------------------------------------------- |
+| `ssh` not found                                 | Windows Settings > System > Optional features > OpenSSH Client |
+| `key`: Permission denied                        | add the printed key in the panel (step 4), run `key` again    |
+| `database`: Access denied or TRIGGER command denied | the user needs Full access to the database (step 2.2)     |
+| `deploy` waits two minutes, then stops          | check the site's command and directory (step 2.3), press Restart, read Logs > Sites |
+| Site says "Bad Gateway"                         | the program is not running yet: run `deploy` again            |
+| Sign-in works but stops after a deploy          | `JWT_SECRET` in `.env.alwaysdata` changed; keep the first one |

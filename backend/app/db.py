@@ -21,7 +21,7 @@ def make_engine(database: str | None = None) -> Engine:
         pool_recycle=3600,
         connect_args={
             "init_command": "SET time_zone = '+00:00'",
-            "collation": "utf8mb4_0900_ai_ci",
+            "collation": settings.db_collation,
         },
     )
 

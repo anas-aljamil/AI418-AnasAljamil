@@ -8,6 +8,8 @@ node_modules/
 dist/
 # a second build for checks, so the build the public link serves is not replaced mid-test
 dist-qa/
+# the build uploaded to the alwaysdata server (scripts/alwaysdata.py), with the demo buttons
+dist-alwaysdata/
 web-build/
 expo-env.d.ts
 
