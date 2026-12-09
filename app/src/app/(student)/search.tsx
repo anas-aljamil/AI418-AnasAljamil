@@ -17,7 +17,7 @@ import type { ProfessorSummary } from '@/api/types';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { DepartmentPicker } from '@/components/DepartmentPicker';
-import { SkeletonRow } from '@/components/Placeholders';
+import { EmptyState, SkeletonRow } from '@/components/Placeholders';
 import { ProfessorRow } from '@/components/ProfessorRow';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
@@ -135,9 +135,11 @@ export default function SearchScreen() {
         <SkeletonRow />
       </View>
     ) : (
-      <Text color="muted">
-        {query.trim() ? t('home.no_results', { query: query.trim() }) : t('search.no_match')}
-      </Text>
+      // The "Clear search and filters" button above already undoes the search.
+      <EmptyState
+        title={t('search.none_title')}
+        body={query.trim() ? t('home.no_results', { query: query.trim() }) : t('search.no_match')}
+      />
     );
 
   const list = (

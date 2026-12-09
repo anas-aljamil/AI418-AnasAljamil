@@ -19,6 +19,37 @@ function useLanguage(): Language {
   return i18n.language === 'ar' ? 'ar' : 'en';
 }
 
+/** The time a professor who is not in is back, as a Date, or null when unknown or past. */
+function backAt(professor: ProfessorSummary, now: Date): Date | null {
+  const next = professor.status.next_in_office;
+  if (!next || professor.status.status === 'in_office') return null;
+  const at = new Date(next);
+  return at > now ? at : null;
+}
+
+/**
+ * The department list in the order a student can use: in the office first, then whoever is
+ * back soonest, then the rest in the API's order (by name). Search results keep the API order.
+ */
+export function byAvailability(professors: ProfessorSummary[], now: Date): ProfessorSummary[] {
+  const rank = (p: ProfessorSummary) =>
+    p.status.status === 'in_office' ? -1 : (backAt(p, now)?.getTime() ?? Number.MAX_SAFE_INTEGER);
+  return [...professors].sort((a, b) => rank(a) - rank(b));
+}
+
+/** When nobody is in: the professor who is back first and when, or null when nobody is due. */
+export function backFirst(
+  professors: ProfessorSummary[],
+  now: Date,
+): { professor: ProfessorSummary; at: Date } | null {
+  let first: { professor: ProfessorSummary; at: Date } | null = null;
+  for (const professor of professors) {
+    const at = backAt(professor, now);
+    if (at && (!first || at < first.at)) first = { professor, at };
+  }
+  return first;
+}
+
 /**
  * The answer in words, above the corridor: how many of the student's professors are in their
  * offices now, as an i18n key and its count. Only confirmed "in office" counts, the same doors

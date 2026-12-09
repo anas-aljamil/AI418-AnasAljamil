@@ -28,7 +28,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { Button } from '@/components/Button';
 import { Band } from '@/components/Corridor';
 import { DayRibbon } from '@/components/DayRibbon';
-import { SkeletonRow } from '@/components/Placeholders';
+import { ProfileHeroSkeleton, SkeletonRow } from '@/components/Placeholders';
 import { describeStatus, statusSentence } from '@/components/StatusLabel';
 import { IconButton } from '@/components/Surfaces';
 import { TallDoor } from '@/components/TallDoor';
@@ -229,7 +229,9 @@ export function ProfessorDetail({
                 </Text>
               </View>
             </View>
-          ) : null}
+          ) : professor.error ? null : (
+            <ProfileHeroSkeleton doorSize={inline ? 104 : 88} />
+          )}
         </View>
       </Band>
     );

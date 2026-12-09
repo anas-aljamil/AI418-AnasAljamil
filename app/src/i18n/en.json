@@ -312,7 +312,7 @@
     "appointment_pending": "Waiting for approval",
     "appointment_approved": "Approved",
     "available_now": "Available now",
-    "department_caption": "{{department}}, in office first",
+    "department_caption": "{{department}}, in office first, then who is back soonest",
     "nobody_in": "Nobody in your department is in their office right now.",
     "empty_pins_title": "No professors pinned yet",
     "empty_pins_body": "Search for your professors and pin them to see their status here first.",
@@ -334,7 +334,9 @@
     "in_now_two": "Two of your professors are in their offices now",
     "in_now_few": "{{count}} of your professors are in their offices now",
     "in_now_many": "{{count}} of your professors are in their offices now",
-    "in_now_other": "{{count}} of your professors are in their offices now"
+    "in_now_other": "{{count}} of your professors are in their offices now",
+    "back_first": "{{name}} is back first: {{when}}.",
+    "see_professor": "See {{name}}"
   },
   "tabs": {
     "home": "Home",
@@ -413,7 +415,8 @@
     "office_hours_today": "Office hours today",
     "no_match": "No professor matches these filters.",
     "clear": "Clear search and filters",
-    "all": "All professors, in office first"
+    "all": "All professors, in office first",
+    "none_title": "No professor found"
   },
   "prof": {
     "period_until": ", until {{date}}",
