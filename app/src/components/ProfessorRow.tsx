@@ -5,13 +5,12 @@
  * button sits beside the row as its own control.
  */
 import { useTranslation } from 'react-i18next';
-import Pin from 'lucide-react-native/icons/pin';
 
 import type { ProfessorSummary } from '@/api/types';
 import { departmentName, professorName, spokenList } from '@/lib/names';
-import { useTheme } from '@/theme/ThemeProvider';
 import type { Language } from '@/theme/tokens';
 import { Door } from './Door';
+import { PinIcon } from './PinIcon';
 import { statusSentence } from './StatusLabel';
 import { IconButton, ListRow } from './Surfaces';
 
@@ -36,7 +35,6 @@ export function ProfessorRow({
   showDepartment = true,
 }: ProfessorRowProps) {
   const { t, i18n } = useTranslation();
-  const { colors } = useTheme();
   const language: Language = i18n.language === 'ar' ? 'ar' : 'en';
   const name = professorName(professor, language, t);
   const department = showDepartment ? departmentName(professor.department, language) : undefined;
@@ -58,15 +56,9 @@ export function ProfessorRow({
             label={t(pinned ? 'home.unpin' : 'home.pin', { name })}
             selected={pinned}
             onPress={() => onTogglePin(professor, !pinned)}
-            // Filled when pinned; the label names what tapping does.
-            icon={
-              <Pin
-                color={pinned ? colors.primary : colors.muted}
-                fill={pinned ? colors.primary : 'none'}
-                size={22}
-                strokeWidth={1.75}
-              />
-            }
+            // Filled when pinned, and it moves when that changes (PinIcon); the label names
+            // what tapping does.
+            icon={<PinIcon pinned={pinned} />}
           />
         ) : null
       }

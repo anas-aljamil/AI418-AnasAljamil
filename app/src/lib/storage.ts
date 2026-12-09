@@ -14,6 +14,8 @@ export const preferenceKeys = {
   notifications: 'mawjood.notifications',
   /** Voice commands, reading answers aloud and smart tips (the M3 AI layers). */
   assist: 'mawjood.assist',
+  /** Interface sounds (the pin), 'on' or 'off' (lib/sound.ts). */
+  sounds: 'mawjood.sounds',
   /** What the student does from a professor's profile, counted (features/adaptive/habits.ts). */
   habits: 'mawjood.habits',
   /** The language a direction reload was last tried for (stops a reload loop). */

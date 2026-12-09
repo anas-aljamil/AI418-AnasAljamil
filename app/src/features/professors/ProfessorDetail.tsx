@@ -20,7 +20,6 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
-import Pin from 'lucide-react-native/icons/pin';
 
 import { useColumn, useLayout } from '@/lib/layout';
 import { useOpenConversation, useProfessor } from '@/api/queries';
@@ -42,6 +41,7 @@ import { NextStepCard } from '@/features/adaptive/NextStepCard';
 import { BookingSheet } from '@/features/booking/BookingSheet';
 import { SectionError } from '@/features/home/HomeParts';
 import { usePinWithToast } from '@/features/professors/usePinWithToast';
+import { PinIcon } from '@/components/PinIcon';
 import { WeekRibbons } from '@/features/professors/WeekRibbons';
 import { errorKey } from '@/lib/errors';
 import { dateText, shortDateText, weekdayOf } from '@/lib/dates';
@@ -161,14 +161,7 @@ export function ProfessorDetail({
           label={t(data.is_pinned ? 'home.unpin' : 'home.pin', { name })}
           selected={!!data.is_pinned}
           onPress={() => togglePin(data, !data.is_pinned)}
-          icon={
-            <Pin
-              color={data.is_pinned ? colors.primary : colors.muted}
-              fill={data.is_pinned ? colors.primary : 'none'}
-              size={22}
-              strokeWidth={1.75}
-            />
-          }
+          icon={<PinIcon pinned={!!data.is_pinned} />}
         />
         <BookingSheet
           // A new key starts the sheet again on the chosen day.
