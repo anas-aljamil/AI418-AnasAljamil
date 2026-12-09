@@ -1,5 +1,13 @@
 /** The pieces of the student home screen (DESIGN.md 7.2 and Section 11, "The corridor"). */
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import CloudOff from 'lucide-react-native/icons/cloud-off';
 
@@ -66,9 +74,21 @@ export function inOfficeNow(
 
 /**
  * The soonest pending or approved appointment as a ticket: the time large at the start edge,
- * a dashed fold, then the professor, the room and whether it is approved.
+ * a dashed fold, then the professor, the room and whether it is approved. The booking sheet
+ * shows the new appointment with it too (caption "Your appointment", the state stamped on).
  */
-export function NextAppointmentCard({ appointment, now }: { appointment: Appointment; now: Date }) {
+export function NextAppointmentCard({
+  appointment,
+  now,
+  caption,
+  stampDelay,
+}: {
+  appointment: Appointment;
+  now: Date;
+  caption?: string;
+  /** Stamp the state onto the ticket after this many milliseconds (the booked moment). */
+  stampDelay?: number;
+}) {
   const { t } = useTranslation();
   const language = useLanguage();
   const start = new Date(appointment.starts_at);
@@ -84,7 +104,7 @@ export function NextAppointmentCard({ appointment, now }: { appointment: Appoint
   return (
     <Ticket
       accessible
-      accessibilityLabel={`${t('home.next_appointment')}: ${spokenList(
+      accessibilityLabel={`${caption ?? t('home.next_appointment')}: ${spokenList(
         [name, t('home.when_countdown', { when, countdown: countdownText }), office, state],
         t,
       )}`}
@@ -103,7 +123,7 @@ export function NextAppointmentCard({ appointment, now }: { appointment: Appoint
       }
     >
       <Text variant="caption" color="muted">
-        {t('home.next_appointment')}
+        {caption ?? t('home.next_appointment')}
       </Text>
       <Text variant="body" weight="semibold">
         {name}
@@ -111,9 +131,29 @@ export function NextAppointmentCard({ appointment, now }: { appointment: Appoint
       <Text variant="label" color="muted">
         {office}
       </Text>
-      <Pill label={state} tone={approved ? 'primary' : 'muted'} />
+      {stampDelay === undefined ? (
+        <Pill label={state} tone={approved ? 'primary' : 'muted'} />
+      ) : (
+        <Stamp delay={stampDelay}>
+          <Pill label={state} tone={approved ? 'primary' : 'muted'} />
+        </Stamp>
+      )}
     </Ticket>
   );
+}
+
+/** Presses its child onto the page like a rubber stamp: large and faint, then in place. */
+function Stamp({ delay, children }: { delay: number; children: React.ReactNode }) {
+  const reduceMotion = useReducedMotion();
+  const progress = useSharedValue(reduceMotion ? 1 : 0);
+  useEffect(() => {
+    if (!reduceMotion) progress.set(withDelay(delay, withTiming(1, { duration: 220 })));
+  }, [delay, reduceMotion, progress]);
+  const style = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ scale: 1.6 - 0.6 * progress.value }, { rotate: `${-6 * progress.value}deg` }],
+  }));
+  return <Animated.View style={[styles.stamp, style]}>{children}</Animated.View>;
 }
 
 /** The corridor while the pinned professors load: three dim outlines. */
@@ -172,6 +212,7 @@ export function SectionError({ message, onRetry, onBand = false }: SectionErrorP
 }
 
 const styles = StyleSheet.create({
+  stamp: { alignSelf: 'flex-start' },
   skeleton: { flexDirection: 'row', gap: space.xl, opacity: 0.45 },
   grow: { flex: 1 },
   notice: {

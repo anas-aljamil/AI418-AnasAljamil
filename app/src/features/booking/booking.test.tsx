@@ -131,10 +131,28 @@ it('moves a time someone else just took to the first free one, and reloads the t
   );
 });
 
-it('shows the booked moment with the professor and the time', async () => {
-  serve(() => ({ starts_at: at(0), ends_at: at(15), appointment_id: 7, status: 'pending' }));
+it('shows the booked moment: the professor, the time, and the new ticket', async () => {
+  serve(() => ({
+    starts_at: at(0),
+    ends_at: at(15),
+    appointment_id: 7,
+    status: 'pending',
+    professor: {
+      user_id: 1,
+      full_name_ar: 'نورة الحربي',
+      full_name_en: 'Noura Al-Harbi',
+      honorific: 'dr',
+      office: { office_id: 1, building_code: 'A', floor: 2, room_number: '214' },
+    },
+  }));
   await chooseTimeAndTopic();
   expect(await screen.findByText(/^Booked with Dr\. Noura Al-Harbi, /)).toBeTruthy();
+  // The appointment as its ticket, with the state stamped on, and where to go next.
+  expect(screen.getByText('Your appointment')).toBeTruthy();
+  expect(screen.getByText('Building A, room 214')).toBeTruthy();
+  expect(screen.getByText('Waiting for approval')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'See my appointments' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Done' })).toBeNull(); // the sheet's Close does it
   expect(mockApi).toHaveBeenCalledWith('/appointments', 'POST', {
     professor_id: 1,
     starts_at: slots.slots[0]!.starts_at,
