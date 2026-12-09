@@ -10,7 +10,12 @@
     "away": "Away",
     "unknown": "Not confirmed",
     "door": "Status: {{status}}",
-    "sentence": "{{status}} {{when}}"
+    "sentence": "{{status}} {{when}}",
+    "back_today": "back at {{time}}",
+    "back_tomorrow": "back tomorrow at {{time}}",
+    "back_weekday": "back {{day}} at {{time}}",
+    "back_date": "back {{day}} {{date}} at {{time}}",
+    "sentence_back": "{{status}}, {{when}}"
   },
   "time": {
     "just_now": "updated just now",

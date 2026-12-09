@@ -265,6 +265,8 @@ class StatusOut(BaseModel):
     until: UtcDatetime | None
     updated_at: UtcDatetime | None
     schedule_status: str
+    # When the timetable next has them in office hours, for a professor who is not in now.
+    next_in_office: UtcDatetime | None = None
 
 
 class ProfessorSummaryOut(BaseModel):

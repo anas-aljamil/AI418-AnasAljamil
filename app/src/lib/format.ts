@@ -243,6 +243,23 @@ export function laterText(at: Date, now: Date, t: TFunction): string {
   return t('when.weekday', { day: t(`weekday.${riyadhLocal(at).getUTCDay()}`), time });
 }
 
+/**
+ * When a professor who is not in is next in the office: "back at 1:00 PM" today, "back
+ * tomorrow at 9:00 AM", "back Sunday at 10:00 AM" within the week, and with the date beyond
+ * it ("back Monday 12/10 at 9:00 AM"; the API looks two weeks ahead).
+ */
+export function backText(at: Date, now: Date, t: TFunction): string {
+  const time = clockText(riyadhTime(at), t);
+  const difference = riyadhDayDifference(at, now);
+  if (difference === 0) return t('status.back_today', { time });
+  if (difference === 1) return t('status.back_tomorrow', { time });
+  const local = riyadhLocal(at);
+  const day = t(`weekday.${local.getUTCDay()}`);
+  if (difference < 7) return t('status.back_weekday', { day, time });
+  const date = `${local.getUTCDate()}/${local.getUTCMonth() + 1}`;
+  return t('status.back_date', { day, date, time });
+}
+
 /** "Sunday 4/10 10:30 AM": weekday, day/month and Riyadh time, for dates outside the two weeks. */
 export function dateTimeText(start: Date, t: TFunction): string {
   const local = riyadhLocal(start);

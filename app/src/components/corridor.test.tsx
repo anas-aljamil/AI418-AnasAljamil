@@ -25,7 +25,13 @@ describe('statusSentence', () => {
   // No screen is rendered here, so the strings are loaded directly.
   beforeAll(async () => {
     if (i18n.isInitialized) await i18n.changeLanguage('en');
-    else await i18n.use(initReactI18next).init({ resources, lng: 'en', fallbackLng: 'en' });
+    else
+      await i18n.use(initReactI18next).init({
+        resources,
+        lng: 'en',
+        fallbackLng: 'en',
+        interpolation: { escapeValue: false }, // as in the app (i18n/index.ts)
+      });
   });
   const sentence = (rest: Partial<ProfessorStatus>) =>
     statusSentence(status(rest), now, 'en', i18n.t);
@@ -63,6 +69,56 @@ describe('statusSentence', () => {
       door: 'unknown',
       sentence: 'Not confirmed',
     });
+  });
+
+  it('says when a professor who is not in is back in the office', () => {
+    // Today, tomorrow, within the week, and with the date beyond it.
+    expect(
+      sentence({
+        status: 'in_class',
+        until: '2026-10-05T08:00:00Z',
+        next_in_office: '2026-10-05T10:00:00Z',
+      }).sentence,
+    ).toBe('In class, back at 1:00 PM');
+    expect(sentence({ status: 'away', next_in_office: '2026-10-06T06:00:00Z' }).sentence).toBe(
+      'Away, back tomorrow at 9:00 AM',
+    );
+    expect(sentence({ status: 'busy', next_in_office: '2026-10-08T07:00:00Z' }).sentence).toBe(
+      'Busy, back Thursday at 10:00 AM',
+    );
+    expect(sentence({ status: 'away', next_in_office: '2026-10-12T06:00:00Z' }).sentence).toBe(
+      'Away, back Monday 12/10 at 9:00 AM',
+    );
+  });
+
+  it('keeps "until" on the professor own screen and while the professor is in', () => {
+    const own = statusSentence(
+      status({
+        status: 'away',
+        until: '2026-10-05T08:00:00Z',
+        next_in_office: '2026-10-05T08:00:00Z',
+      }),
+      now,
+      'en',
+      i18n.t,
+      { back: false },
+    );
+    expect(own.sentence).toBe('Away until 11:00 AM');
+    expect(sentence({ until: '2026-10-05T09:00:00Z', next_in_office: null }).sentence).toBe(
+      'In office until 12:00 PM',
+    );
+  });
+
+  it('says it in Arabic without a gendered verb', async () => {
+    await i18n.changeLanguage('ar');
+    const ar = statusSentence(
+      status({ status: 'away', next_in_office: '2026-10-06T06:00:00Z' }),
+      now,
+      'ar',
+      i18n.t,
+    );
+    expect(ar.when).toContain('العودة غدًا');
+    await i18n.changeLanguage('en');
   });
 });
 

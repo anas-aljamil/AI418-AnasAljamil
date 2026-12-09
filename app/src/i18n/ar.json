@@ -10,7 +10,12 @@
     "away": "خارج المكتب",
     "unknown": "غير مؤكد",
     "door": "الحالة: {{status}}",
-    "sentence": "{{status}} {{when}}"
+    "sentence": "{{status}} {{when}}",
+    "back_today": "العودة الساعة {{time}}",
+    "back_tomorrow": "العودة غدًا الساعة {{time}}",
+    "back_weekday": "العودة {{day}} الساعة {{time}}",
+    "back_date": "العودة {{day}} {{date}} الساعة {{time}}",
+    "sentence_back": "{{status}}، {{when}}"
   },
   "time": {
     "just_now": "آخر تحديث الآن",

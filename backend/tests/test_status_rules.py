@@ -132,3 +132,49 @@ def test_recent_manual_in_office_is_confirmed():
 def test_staleness_only_applies_to_in_office():
     result = effective_status(MON_1000 + timedelta(hours=1, minutes=30), WEEK, None)
     assert (result.status, result.confirmed) == ("in_class", True)
+
+
+# --- next in office ("back at" times, owner request 2026-12-09) ---------------------------
+
+
+def test_in_class_before_office_hours_is_back_when_they_start():
+    office_1300 = Block("office_hours", 1, time(13), time(14))
+    result = effective_status(MON_1000 + timedelta(hours=1, minutes=30), [*WEEK, office_1300], None)
+    assert result.status == "in_class"
+    assert result.next_in_office == datetime(2026, 10, 5, 10, 0)  # 13:00 Riyadh
+
+
+def test_after_the_last_office_hours_of_the_day_it_is_next_week():
+    result = effective_status(MON_1000 + timedelta(hours=4), WEEK, None)  # 14:00, away
+    assert result.status == "away"
+    assert result.next_in_office == datetime(2026, 10, 12, 6, 0)  # next Monday 09:00 Riyadh
+
+
+def test_in_office_has_no_next_time():
+    assert effective_status(MON_1000, WEEK, None).next_in_office is None
+
+
+def test_an_override_ending_inside_office_hours_gives_its_end():
+    away = Override("away", MON_1000 - timedelta(minutes=5), MON_1000 + timedelta(minutes=30))
+    result = effective_status(MON_1000, WEEK, away)
+    assert (result.status, result.next_in_office) == ("away", MON_1000 + timedelta(minutes=30))
+
+
+def test_an_override_for_the_rest_of_the_day_skips_to_the_next_office_hours():
+    away = Override("away", MON_1000 - timedelta(minutes=5))  # ends at Riyadh midnight
+    tuesday = Block("office_hours", 2, time(8), time(9))
+    result = effective_status(MON_1000, [*WEEK, tuesday], away)
+    assert result.next_in_office == datetime(2026, 10, 6, 5, 0)  # Tuesday 08:00 Riyadh
+
+
+def test_skipped_dates_and_ended_rows_are_left_out():
+    skipped = Block("office_hours", 2, time(8), time(9), skipped_dates=[date(2026, 10, 6)])
+    ended = Block("office_hours", 3, time(8), time(9), ends_on=date(2026, 10, 1))
+    result = effective_status(MON_1000 + timedelta(hours=4), [skipped, ended], None)
+    assert result.next_in_office == datetime(2026, 10, 13, 5, 0)  # the Tuesday after, 08:00
+
+
+def test_nothing_within_two_weeks_or_no_timetable_gives_none():
+    later = Block("office_hours", None, time(9), time(10), on_date=date(2026, 11, 2))
+    assert effective_status(MON_1000, [later], None).next_in_office is None
+    assert effective_status(MON_1000, [], None).next_in_office is None
