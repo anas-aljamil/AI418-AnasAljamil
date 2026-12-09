@@ -180,6 +180,8 @@ export interface ProfessorDetail extends ProfessorSummary {
   booking_days: string[];
   /** Set while the professor's closed hours are on: students can write again at this time. */
   messages_closed_until: string | null;
+  /** Students only: while "tell me when they're in" waits, when the watch ends (7 days). */
+  watching_until?: string | null;
 }
 
 /** A possible start (every 5 minutes in the booking periods). */
@@ -286,7 +288,8 @@ export type NotificationType =
   | 'time_proposed'
   | 'proposal_accepted'
   | 'proposal_declined'
-  | 'new_message';
+  | 'new_message'
+  | 'professor_in';
 
 export interface AppNotification {
   notification_id: number;

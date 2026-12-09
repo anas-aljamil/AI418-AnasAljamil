@@ -42,6 +42,7 @@ import { BookingSheet } from '@/features/booking/BookingSheet';
 import { SectionError } from '@/features/home/HomeParts';
 import { usePinWithToast } from '@/features/professors/usePinWithToast';
 import { PinIcon } from '@/components/PinIcon';
+import { WatchCard } from '@/features/professors/WatchCard';
 import { WeekRibbons } from '@/features/professors/WeekRibbons';
 import { errorKey } from '@/lib/errors';
 import { dateText, shortDateText, weekdayOf } from '@/lib/dates';
@@ -244,6 +245,11 @@ export function ProfessorDetail({
           {data && status ? (
             <>
               {inline && actions ? <View style={styles.actionRow}>{actions}</View> : null}
+
+              {/* Only while they are not in; a watch that waits keeps its card until answered. */}
+              {isStudent && (data.status.status !== 'in_office' || data.watching_until) ? (
+                <WatchCard professor={data} />
+              ) : null}
 
               {isStudent && assist.tips ? (
                 <NextStepCard

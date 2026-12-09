@@ -39,6 +39,7 @@ const KNOWN = [
   'NO_PROPOSAL',
   'PROPOSAL_SAME_TIME',
   'RESET_LINK_INVALID',
+  'PROFESSOR_IN',
 ];
 
 /** The i18n key that says what happened and how to fix it (DESIGN.md Section 8). */

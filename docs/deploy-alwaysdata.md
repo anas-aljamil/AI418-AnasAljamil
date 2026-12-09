@@ -176,6 +176,11 @@ connection never leaves a half backup. `restore` asks you to type the account na
 fresh backup first, then replaces the server database with the file. `database` (step 4) also
 saves a backup first, except on the very first load.
 
+A schema change that must keep the live data (a file in `db/migrations`) goes through
+`py scripts/alwaysdata.py migrate db/migrations/<file>.sql`: it asks for the account name,
+saves a backup, then runs the file with MariaDB's collation names. Used on 2026-12-09 for
+`2026-12-09-watches.sql`, before deploying the code that needs it.
+
 Checked on 2026-12-09 on the live account: a backup (10 KB), the demo reset (all seed rows
 back, nothing skipped), a restore of the backup taken before the reset (the test booking it held
 came back, with all 6 triggers), and the reset again.
