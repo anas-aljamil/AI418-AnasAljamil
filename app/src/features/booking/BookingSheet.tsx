@@ -16,6 +16,14 @@
  * time that was just taken by someone else moves to the first free one.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { router } from 'expo-router';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
 import { Platform, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +37,7 @@ import { Button } from '@/components/Button';
 import { Calendar } from '@/components/Calendar';
 import { Chip } from '@/components/Chip';
 import { TallDoor } from '@/components/TallDoor';
+import { NextAppointmentCard } from '@/features/home/HomeParts';
 import { SkeletonRow } from '@/components/Placeholders';
 import { StepButton } from '@/components/StepButton';
 import { Text } from '@/components/Text';
@@ -42,6 +51,9 @@ import { officeText, professorName } from '@/lib/names';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space, type Language } from '@/theme/tokens';
 import { fitLength, freeWindows, QUICK_LENGTHS, STEP } from './times';
+
+/** The ticket arrives once the door has swung open (TallDoor's doorOpen duration). */
+const TICKET_DELAY = 420;
 
 const TOPICS: Topic[] = ['assignment', 'exam_review', 'advising', 'other'];
 /** The length offered first, as the API's default (no per-professor usual length). */
@@ -151,11 +163,15 @@ export function BookingSheet({ professor, visible, onClose, initialDay }: Bookin
     <BottomSheet visible={visible} title={t('booking.title', { name })} onClose={close}>
       {booked ? (
         <BookedMoment
+          appointment={booked}
           text={t('booking.booked', {
             name,
             when: whenText(new Date(booked.starts_at), new Date(), t),
           })}
-          onDone={close}
+          onSeeAppointments={() => {
+            close();
+            router.navigate('/appointments');
+          }}
         />
       ) : (
         <>
@@ -337,16 +353,36 @@ export function BookingSheet({ professor, visible, onClose, initialDay }: Bookin
   );
 }
 
-/** The signature moment: the door swings open, then a check and the summary. */
-function BookedMoment({ text, onDone }: { text: string; onDone: () => void }) {
+/**
+ * The signature moment (owner request 2026-12-09, "the booking done moment"): the door swings
+ * open with a check, then the new appointment arrives as its ticket, the same one Home shows,
+ * and "Waiting for approval" is stamped onto it. With reduced motion everything is in place at
+ * once. Then: see it among the appointments, or close the sheet.
+ */
+function BookedMoment({
+  appointment,
+  text,
+  onSeeAppointments,
+}: {
+  appointment: Appointment;
+  text: string;
+  onSeeAppointments: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
+  const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
+  const arrive = useSharedValue(reduceMotion ? 1 : 0);
   useEffect(() => {
-    // Mount closed, then open, so the door animation plays.
+    // Mount closed, then open, so the door animation plays; the ticket follows the door.
     const frame = requestAnimationFrame(() => setOpen(true));
+    if (!reduceMotion) arrive.set(withDelay(TICKET_DELAY, withTiming(1, { duration: 320 })));
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [reduceMotion, arrive]);
+  const ticketStyle = useAnimatedStyle(() => ({
+    opacity: arrive.value,
+    transform: [{ translateY: (1 - arrive.value) * space.lg }],
+  }));
   return (
     <View style={styles.moment}>
       <View style={styles.doorWithCheck}>
@@ -366,10 +402,21 @@ function BookedMoment({ text, onDone }: { text: string; onDone: () => void }) {
       <Text variant="title" style={styles.center} accessibilityLiveRegion="polite">
         {text}
       </Text>
+      <Animated.View style={[styles.ticket, ticketStyle]}>
+        <NextAppointmentCard
+          appointment={appointment}
+          now={new Date()}
+          caption={t('booking.your_appointment')}
+          stampDelay={reduceMotion ? undefined : TICKET_DELAY + 380}
+        />
+      </Animated.View>
       <Text color="muted" style={styles.center}>
         {t('booking.awaiting')}
       </Text>
-      <Button label={t('booking.done')} onPress={onDone} block />
+      {/* The sheet's own Close button sits under this one. */}
+      <View style={styles.momentActions}>
+        <Button label={t('booking.see_appointments')} onPress={onSeeAppointments} block />
+      </View>
     </View>
   );
 }
@@ -377,6 +424,8 @@ function BookedMoment({ text, onDone }: { text: string; onDone: () => void }) {
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   moment: { alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
+  ticket: { alignSelf: 'stretch' },
+  momentActions: { alignSelf: 'stretch', gap: space.xs },
   doorWithCheck: { alignItems: 'center', justifyContent: 'center' },
   check: {
     position: 'absolute',

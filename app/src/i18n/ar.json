@@ -468,7 +468,6 @@
     "booking": "جارٍ الحجز",
     "booked": "تم الحجز مع {{name}}، {{when}}",
     "awaiting": "سيوافق الأستاذ على طلبك أو يعتذر عنه، وسترى الرد في صفحة مواعيدي.",
-    "done": "تم",
     "option_taken": "{{time}}، محجوز",
     "option_past": "{{time}}، مضى وقته",
     "start": "البداية",
@@ -489,7 +488,9 @@
     "wheel_minutes": "الدقائق",
     "hour_full": "{{hour}}، محجوزة بالكامل",
     "start_chosen": "يبدأ الساعة {{time}}",
-    "option_short": "{{time}}، الوقت لا يكفي"
+    "option_short": "{{time}}، الوقت لا يكفي",
+    "your_appointment": "موعدك",
+    "see_appointments": "عرض مواعيدي"
   },
   "appointments": {
     "title": "مواعيدي",

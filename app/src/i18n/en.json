@@ -468,7 +468,6 @@
     "booking": "Booking",
     "booked": "Booked with {{name}}, {{when}}",
     "awaiting": "The professor will approve or decline. You'll see the answer in Appointments.",
-    "done": "Done",
     "option_taken": "{{time}}, booked",
     "option_past": "{{time}}, already passed",
     "start": "Start",
@@ -489,7 +488,9 @@
     "wheel_minutes": "Minutes",
     "hour_full": "{{hour}}, fully booked",
     "start_chosen": "Starts at {{time}}",
-    "option_short": "{{time}}, too short"
+    "option_short": "{{time}}, too short",
+    "your_appointment": "Your appointment",
+    "see_appointments": "See my appointments"
   },
   "appointments": {
     "title": "Appointments",
