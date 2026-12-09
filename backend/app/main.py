@@ -20,7 +20,7 @@ from app.api.v1 import (
     professors,
 )
 from app.config import get_settings
-from app.core import schema_check
+from app.core import restart, schema_check
 from app.core.errors import AppError, install_error_handlers
 from app.db import get_engine
 from app.web import mount_web_build
@@ -37,6 +37,9 @@ SECURITY_HEADERS = {
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.schema_problems = schema_check.check_on_startup(get_engine())
+    restart_file = get_settings().restart_file
+    if restart_file:
+        restart.watch(restart_file)
     yield
 
 

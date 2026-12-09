@@ -97,9 +97,22 @@ py scripts/alwaysdata.py deploy
 ```
 
 It builds the browser version (into `app/dist-alwaysdata`, with the Demo buttons on sign-in),
-uploads it with the API, installs what the API needs on the server, restarts the site and waits
-until `https://<account>.alwaysdata.net/api/v1/health` answers. Add `--build` to rebuild the
-browser version even when no app file changed.
+uploads it with the API, restarts the site and waits until the new code answers. Add `--build`
+to rebuild the browser version even when no app file changed.
+
+Two details of the free plan shaped it (2026-12-09):
+- **Memory.** The plan has 256 MB, and `pip install` was the deploy's largest peak (the panel
+  had warned that the account "reached its limit several times"). The deploy now installs only
+  when `backend/pyproject.toml` changed (its SHA-256 is kept in `.venv/.deps` on the server)
+  and prints "Dependencies unchanged: no pip install." otherwise. The API is installed in
+  editable mode, so new code needs no install.
+- **Restart.** SSH logs into another machine than the one that runs the site (they share the
+  home folder), so the deploy cannot stop the running API itself. It writes a new token into
+  `mawjood/.deployed`; the API checks that file every 10 seconds and stops when it changes
+  (`backend/app/core/restart.py`, on only where `RESTART_FILE` is set), and alwaysdata starts it
+  again with the new code on the next request. The API writes the token it started with into
+  `mawjood/.deployed-running`, which the deploy waits for. The first deploy after this change
+  finds an API that does not watch the file yet: press **Restart** under **Web > Sites** once.
 
 It uploads the code as it is in this folder, so deploy from `main` after a pull request is
 merged.
@@ -130,6 +143,25 @@ In the panel, **Advanced > Scheduled tasks > Add a scheduled task**:
 To run it at once from this computer: `py scripts/alwaysdata.py demo-reset`. A seed appointment
 whose time a real student has booked meanwhile is left out (`appointments_skipped` in that
 line).
+
+## 8. Send the "Forgot password" email (optional)
+
+Without it, the reset link is not sent. alwaysdata includes email on the free plan.
+
+1. In the panel, **Emails > Addresses > Add an address**: pick the domain (your
+   `<account>.alwaysdata.net` if the form offers it), a local part such as `no-reply`, and a
+   password (you never need to type it here).
+2. In `.env.alwaysdata` add:
+   ```
+   SMTP_HOST=smtp-<account>.alwaysdata.net
+   SMTP_PORT=587
+   SMTP_FROM=no-reply@<account>.alwaysdata.net
+   ```
+   No `SMTP_USER` or `SMTP_PASSWORD`: a site on alwaysdata sends through its mail server without
+   a login (alwaysdata documentation, "Using an email address").
+3. `py scripts/alwaysdata.py deploy`, then try **Forgot password?** with an account whose email
+   you can read. If the form had no `<account>.alwaysdata.net` domain, the address needs a
+   domain of your own added under **Domains** first.
 
 ## Backups
 
@@ -164,6 +196,6 @@ Logs are under **Logs > Sites** in the panel. alwaysdata keeps 3 days of backups
 | `ssh` not found                                 | Windows Settings > System > Optional features > OpenSSH Client |
 | `key`: Permission denied                        | add the printed key in the panel (step 4), run `key` again    |
 | `database`: Access denied or TRIGGER command denied | the user needs Full access to the database (step 2.2)     |
-| `deploy` waits two minutes, then stops          | check the site's command and directory (step 2.3), press Restart, read Logs > Sites |
+| `deploy` waits three minutes, then stops        | first deploy with the restart file: press Restart once (step 5); otherwise check the site's command and directory (step 2.3) and read Logs > Sites |
 | Site says "Bad Gateway"                         | the program is not running yet: run `deploy` again            |
 | Sign-in works but stops after a deploy          | `JWT_SECRET` in `.env.alwaysdata` changed; keep the first one |

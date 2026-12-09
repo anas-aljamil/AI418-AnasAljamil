@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     # Where reset links point when a request did not come through the public link's tunnel.
     public_url: str = "http://localhost:8000"
 
+    # alwaysdata only: a file the deploy rewrites; when it changes, the API stops and is started
+    # again with the new code (app/core/restart.py). Empty = off.
+    restart_file: Path | None = None
+
     # Freeze the API clock for screenshots and demos, e.g. 2026-10-05T07:00:00Z. Empty = real time.
     demo_now: datetime | None = None
 
