@@ -23,6 +23,7 @@ def test_scheduled_office_hours_without_a_recent_update_are_not_confirmed(client
     huda = client.get(f"/api/v1/professors/{HUDA}", headers=auth(SAAD)).json()
     assert huda["status"]["status"] == "in_office" and huda["status"]["confirmed"] is False
     assert huda["status"]["source"] == "schedule" and huda["status"]["until"] == "2026-10-05T09:00:00Z"
+    assert huda["status"]["next_in_office"] is None  # she is in
 
 
 def test_search_folds_arabic_letter_variants_and_diacritics(client, auth):
@@ -76,6 +77,8 @@ def test_profile_has_office_location_and_todays_timeline(client, auth):
         ("13:00", "14:30", "class")
     ]
     assert nora["status"]["status"] == "away" and "slot_minutes" not in nora
+    # Back in her office hours on Tuesday 10:00 Riyadh ("back at" times).
+    assert nora["status"]["next_in_office"] == "2026-10-06T07:00:00Z"
     # The booking calendar's days: Noura books on Sundays, Mondays and Tuesdays (weekly), this
     # week from today and all of next week.
     assert nora["booking_days"] == ["2026-10-05", "2026-10-06", "2026-10-11", "2026-10-12", "2026-10-13"]

@@ -126,7 +126,8 @@ export default function StatusScreen() {
     );
   };
 
-  const sentence = current ? statusSentence(current, now, language, t) : null;
+  // The professor's own screen keeps "until": they know when their office hours are.
+  const sentence = current ? statusSentence(current, now, language, t, { back: false }) : null;
   const described = current
     ? describeStatus(
         current.status,

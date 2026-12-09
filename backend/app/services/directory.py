@@ -82,6 +82,7 @@ def status_out(status: EffectiveStatus) -> StatusOut:
         until=status.until,
         updated_at=status.updated_at,
         schedule_status=status.schedule_status,
+        next_in_office=status.next_in_office,
     )
 
 

@@ -81,6 +81,8 @@ export interface ProfessorStatus {
   until: string | null;
   /** Last manual update; null when the status comes from the schedule only. */
   updated_at: string | null;
+  /** When the timetable next has them in office hours; null when they are in or none is near. */
+  next_in_office?: string | null;
 }
 
 export interface ProfessorSummary {

@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 
 import { textAlignFor } from '@/lib/direction';
 import type { ProfessorStatus } from '@/api/types';
-import { relativeUpdateKey, untilText } from '@/lib/format';
+import { backText, relativeUpdateKey, untilText } from '@/lib/format';
 import { spokenList } from '@/lib/names';
 import { space, type Language, type StatusKey } from '@/theme/tokens';
 import { Door } from './Door';
@@ -53,6 +53,7 @@ export function statusSentence(
   now: Date,
   language: Language,
   t: TFunction,
+  { back = true }: { back?: boolean } = {},
 ): { door: StatusKey; label: string; when: string | null; sentence: string } {
   const updatedAt = status.updated_at ? new Date(status.updated_at) : null;
   const { door, label, updated } = describeStatus(
@@ -64,6 +65,13 @@ export function statusSentence(
     t,
   );
   const until = status.until ? new Date(status.until) : null;
+  // Not in: when they are next in the office says more to a student than when this status
+  // ends ("In class, back at 1:00 PM" rather than "In class until 11:30 AM").
+  const next = back && status.next_in_office ? new Date(status.next_in_office) : null;
+  if (next && next > now && status.status !== 'in_office' && door !== 'unknown') {
+    const when = backText(next, now, t);
+    return { door, label, when, sentence: t('status.sentence_back', { status: label, when }) };
+  }
   const when =
     door === 'unknown'
       ? status.status === 'in_office'

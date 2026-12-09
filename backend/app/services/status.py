@@ -9,6 +9,10 @@
   in_class, inside a meeting block -> busy, outside every block -> away; a
   professor with no blocks -> unknown. A block counts on the dates it happens
   (weekly until its end date, or once; not on a skipped date: services/occurrence.py).
+* Next in office: for a professor who is not in, the start of the next office-hours time
+  the timetable gives, within NEXT_IN_OFFICE_HORIZON, after any active override ends (an
+  override that ends inside office hours gives its end). None when they are in, or when no
+  office hours come in that time (owner request 2026-12-09, "back at" times).
 * Staleness: when the schedule says in_office, the result is in_office, and the
   last manual update is older than 4 hours (or never happened), the status is
   reported as not confirmed.
@@ -19,9 +23,10 @@ from datetime import datetime, timedelta
 from typing import Protocol
 
 from app.core.clock import from_riyadh, riyadh_midnight_after, to_riyadh
-from app.services.occurrence import Repeating, occurs_on
+from app.services.occurrence import Repeating, intervals, occurs_on
 
 STALE_AFTER = timedelta(hours=4)
+NEXT_IN_OFFICE_HORIZON = timedelta(days=14)
 BLOCK_STATUS = {"office_hours": "in_office", "class": "in_class", "meeting": "busy"}
 
 
@@ -45,6 +50,7 @@ class EffectiveStatus:
     until: datetime | None  # when this status is expected to change (naive UTC)
     updated_at: datetime | None  # last manual update (naive UTC)
     schedule_status: str  # what the timetable alone says right now
+    next_in_office: datetime | None = None  # when the timetable next has them in (naive UTC)
 
 
 def override_end(override: OverrideLike) -> datetime:
@@ -66,6 +72,20 @@ def schedule_status(blocks: list[BlockLike], now: datetime) -> str:
     return BLOCK_STATUS[block.kind]
 
 
+def next_in_office(blocks: list[BlockLike], free_from: datetime) -> datetime | None:
+    """The first moment at or after free_from (naive UTC) inside office hours, within the horizon."""
+    start = to_riyadh(free_from)
+    last = (start + NEXT_IN_OFFICE_HORIZON).date()
+    candidates = [
+        max(begin, start)
+        for block in blocks
+        if block.kind == "office_hours"
+        for begin, end in intervals(block, start.date(), last)
+        if end > start
+    ]
+    return from_riyadh(min(candidates)) if candidates else None
+
+
 def effective_status(
     now: datetime, blocks: list[BlockLike], latest_override: OverrideLike | None
 ) -> EffectiveStatus:
@@ -84,4 +104,7 @@ def effective_status(
     stale = updated_at is None or now - updated_at > STALE_AFTER
     unconfirmed_office = status == "in_office" and from_schedule == "in_office" and stale
     confirmed = status != "unknown" and not unconfirmed_office
-    return EffectiveStatus(status, confirmed, source, note, until, updated_at, from_schedule)
+    back = None
+    if status != "in_office":
+        back = next_in_office(blocks, until if source == "override" and until else now)
+    return EffectiveStatus(status, confirmed, source, note, until, updated_at, from_schedule, back)
