@@ -15,6 +15,7 @@ def notify(
     *,
     appointment_id: int | None = None,
     conversation_id: int | None = None,
+    professor_id: int | None = None,
 ) -> None:
     db.add(
         Notification(
@@ -22,6 +23,7 @@ def notify(
             type=kind,
             appointment_id=appointment_id,
             conversation_id=conversation_id,
+            professor_id=professor_id,
             created_at=now,
         )
     )

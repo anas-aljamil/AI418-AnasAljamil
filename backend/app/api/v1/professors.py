@@ -13,7 +13,7 @@ from app.core.errors import AppError, not_found
 from app.core.pagination import Page, PageParams, page_params, paginate
 from app.db import get_db
 from app.deps import get_current_user
-from app.models import Appointment, College, Department, User
+from app.models import Appointment, College, Department, User, Watch
 from app.schemas import (
     CollegeOut,
     DaySlotsOut,
@@ -22,7 +22,7 @@ from app.schemas import (
     ProfessorSummaryOut,
     SlotOut,
 )
-from app.services import directory
+from app.services import directory, watches
 from app.services.booking import ACTIVE
 from app.services.slots import DEFAULT_MINUTES, STEP, booking_window_end, day_slots
 
@@ -128,7 +128,12 @@ def get_professor(
         raise not_found("Professor")
     pins = directory.pinned_ids(db, user.user_id) if user.role == "student" else None
     override = directory.latest_overrides(db, now, [professor_id]).get(professor_id)
-    return directory.detail(found[0], override, now, pins)
+    out = directory.detail(found[0], override, now, pins)
+    if user.role == "student":
+        watch = db.get(Watch, (user.user_id, professor_id))
+        if watch is not None and watches.watch_end(watch) > now:
+            out.watching_until = watches.watch_end(watch)
+    return out
 
 
 @router.get(

@@ -17,8 +17,8 @@ CREATE TABLE watches (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
 ALTER TABLE notifications
-    DROP CHECK ck_notifications_type,
-    DROP CHECK ck_notifications_reference,
+    DROP CONSTRAINT ck_notifications_type,
+    DROP CONSTRAINT ck_notifications_reference,
     ADD COLUMN professor_id INT NULL AFTER conversation_id,
     ADD KEY ix_notifications_professor (professor_id),
     ADD CONSTRAINT fk_notifications_professor FOREIGN KEY (professor_id)

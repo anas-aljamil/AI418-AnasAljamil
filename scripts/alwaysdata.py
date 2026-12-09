@@ -379,6 +379,28 @@ def cmd_restore(settings: dict[str, str], file: Path, yes: bool) -> None:
     say("Restored.")
 
 
+def cmd_migrate(settings: dict[str, str], file: Path, yes: bool) -> None:
+    """Run one db/migrations file on the server database, keeping its rows (backs up first).
+    Collations become MariaDB's, as in mariadb_schema; migrations use DROP CONSTRAINT, which
+    both engines read."""
+    if not file.is_file():
+        sys.exit(f"{file} not found.")
+    sql = file.read_text(encoding="utf-8")
+    sql = sql.replace("utf8mb4_0900_ai_ci", MARIADB_AI).replace("utf8mb4_0900_bin", MARIADB_BIN)
+    if "REGEXP_LIKE" in sql or "DROP CHECK" in sql:
+        sys.exit(f"{file.name} needs MariaDB changes this command does not make.")
+    if not yes:
+        confirm(settings, f"This changes the server database {settings['DB_NAME']} with {file.name}.")
+    cmd_backup(settings)
+    say(f"Running {file.name}...")
+    remote(
+        settings,
+        f"cd {REMOTE_DIR}; mysql --defaults-extra-file=.db.cnf {shlex.quote(settings['DB_NAME'])}",
+        stdin=sql.encode(),
+    )
+    say("Migrated.")
+
+
 def cmd_demo_reset(settings: dict[str, str]) -> None:
     remote(settings, f"cd {REMOTE_DIR}/backend && .venv/bin/python -m app.demo_reset")
 
@@ -483,6 +505,9 @@ def main() -> int:
     restore.add_argument("file", type=Path)
     restore.add_argument("--yes", action="store_true", help="do not ask first")
     commands.add_parser("demo-reset", help="put the demo accounts back now")
+    migrate = commands.add_parser("migrate", help="run one db/migrations file, keeping the data")
+    migrate.add_argument("file", type=Path)
+    migrate.add_argument("--yes", action="store_true", help="do not ask first")
     args = parser.parse_args()
 
     if args.command == "schema":
@@ -502,6 +527,8 @@ def main() -> int:
         cmd_restore(settings, args.file, args.yes)
     elif args.command == "demo-reset":
         cmd_demo_reset(settings)
+    elif args.command == "migrate":
+        cmd_migrate(settings, args.file, args.yes)
     else:
         cmd_password(settings, args.email)
     return 0
