@@ -10,6 +10,9 @@
  * Better than the alarm wheel for everyone else: each wheel is a radio group, so a screen
  * reader or the keyboard picks a row directly instead of having to spin.
  *
+ * Wheel, WheelFrame and useWheelSize are shared: the schedule editor's start uses the same
+ * wheels on the 15-minute grid (components/TimeRangePicker.tsx, 2026-12-09).
+ *
  * Snapping: Android and iOS snap natively (snapToInterval); the browser build snaps with CSS
  * scroll snapping, which react-native-web does not map from snapToInterval. Either way the row
  * is read once scrolling has stopped.
@@ -38,7 +41,7 @@ import { Text } from './Text';
 /** How long after the last scroll event a wheel counts as stopped. */
 const SETTLE_MS = 140;
 
-interface WheelItem {
+export interface WheelItem {
   key: string;
   label: string;
   accessibilityLabel: string;
@@ -68,7 +71,7 @@ function nearestFree(items: WheelItem[], from: number): number | null {
 const webSnap = Platform.select({ web: { scrollSnapType: 'y mandatory' } as unknown as ViewStyle });
 const webSnapItem = Platform.select({ web: { scrollSnapAlign: 'center' } as unknown as ViewStyle });
 
-function Wheel({ label, items, selected, onSelect, row, rows }: WheelProps) {
+export function Wheel({ label, items, selected, onSelect, row, rows }: WheelProps) {
   const scroller = useRef<ScrollViewInstance>(null);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Where the wheel was last put or left, so a scroll the code made is not read as a choice.
@@ -161,13 +164,45 @@ interface TimeWheelProps {
   onChange: (startsAt: string) => void;
 }
 
+/** A wheel row's height and how many rows show: rows grow with the text, 3 at very large text. */
+export function useWheelSize(): { row: number; rows: number } {
+  const factor = useTextFactor();
+  return { row: Math.round(touchTarget * Math.max(1, factor * 0.9)), rows: factor > 1.5 ? 3 : 5 };
+}
+
+/** Wheels side by side behind one band; the rows inside the band are the chosen value. */
+export function WheelFrame({
+  row,
+  rows,
+  children,
+}: {
+  row: number;
+  rows: number;
+  children: React.ReactNode;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.frame}>
+      <View
+        pointerEvents="none"
+        style={[
+          styles.band,
+          {
+            top: row * Math.floor(rows / 2),
+            height: row,
+            backgroundColor: colors.tint,
+            borderColor: colors.line,
+          },
+        ]}
+      />
+      <View style={styles.wheels}>{children}</View>
+    </View>
+  );
+}
+
 export function TimeWheel({ slots, value, onChange }: TimeWheelProps) {
   const { t } = useTranslation();
-  const { colors } = useTheme();
-  const factor = useTextFactor();
-  // Rows grow with the text; at very large text the wheel shows 3 rows instead of 5.
-  const row = Math.round(touchTarget * Math.max(1, factor * 0.9));
-  const rows = factor > 1.5 ? 3 : 5;
+  const { row, rows } = useWheelSize();
 
   const chosen = slots.find((slot) => slot.starts_at === value) ?? null;
   const hourOf = (slot: Slot) => slot.local_time.slice(0, 2);
@@ -223,36 +258,25 @@ export function TimeWheel({ slots, value, onChange }: TimeWheelProps) {
     if (next) onChange(next.starts_at);
   };
 
-  const band = row * Math.floor(rows / 2);
   return (
-    <View style={styles.frame}>
-      {/* The band behind both wheels; the rows inside it are the chosen time. */}
-      <View
-        pointerEvents="none"
-        style={[
-          styles.band,
-          { top: band, height: row, backgroundColor: colors.tint, borderColor: colors.line },
-        ]}
+    <WheelFrame row={row} rows={rows}>
+      <Wheel
+        label={t('booking.wheel_hour')}
+        items={hours}
+        selected={currentHour}
+        onSelect={chooseHour}
+        row={row}
+        rows={rows}
       />
-      <View style={styles.wheels}>
-        <Wheel
-          label={t('booking.wheel_hour')}
-          items={hours}
-          selected={currentHour}
-          onSelect={chooseHour}
-          row={row}
-          rows={rows}
-        />
-        <Wheel
-          label={t('booking.wheel_minutes')}
-          items={minutes}
-          selected={chosen?.starts_at ?? null}
-          onSelect={onChange}
-          row={row}
-          rows={rows}
-        />
-      </View>
-    </View>
+      <Wheel
+        label={t('booking.wheel_minutes')}
+        items={minutes}
+        selected={chosen?.starts_at ?? null}
+        onSelect={onChange}
+        row={row}
+        rows={rows}
+      />
+    </WheelFrame>
   );
 }
 

@@ -27,6 +27,12 @@ async function choose(field: string, option: string) {
   await fireEvent.press(screen.getByRole('radio', { name: option }));
 }
 
+/** Picks a start on the two wheels (2026-12-09): the hour, then the minutes (a radio each). */
+async function chooseStart(hour: string, time: string) {
+  await fireEvent.press(await screen.findByRole('radio', { name: hour }));
+  await fireEvent.press(screen.getByRole('radio', { name: time }));
+}
+
 /**
  * Picks a date on the calendar, which opens on today's month and shows one month at a time:
  * near the end of a month the date is on the next page.
@@ -67,7 +73,7 @@ it('adds one booking time to the whole working week in a few taps', async () => 
   await renderWithProviders(<WeeklyRanges kind="booking-periods" />);
   await fireEvent.press(await screen.findByText('Add booking time'));
   await fireEvent.press(await screen.findByText('Sunday to Thursday'));
-  await choose('Start', '9:00 AM');
+  await chooseStart('9 AM', '9:00 AM');
   await choose('Length', '2 hours, until 11:00 AM');
   expect(screen.getByText('Sunday to Thursday, 9:00 AM–11:00 AM')).toBeTruthy();
   await fireEvent.press(screen.getByText('Save booking time'));
@@ -90,7 +96,7 @@ it('keeps the start and moves the end when the length changes, never past the da
   // The default is 10:00 AM for an hour; 1 hour 15 minutes ends at 11:15 AM.
   await choose('Length', '1 hour 15 minutes, until 11:15 AM');
   // A start at 9 PM keeps the length; nothing longer than 2 hours 45 minutes fits the day.
-  await choose('Start', '9:00 PM');
+  await chooseStart('9 PM', '9:00 PM');
   await fireEvent.press(
     screen.getByRole('button', { name: 'Length, 1 hour 15 minutes, until 10:15 PM' }),
   );
@@ -161,7 +167,7 @@ it('closes a whole day as an end equal to the start', async () => {
   );
   await renderWithProviders(<WeeklyRanges kind="chat-closed-hours" />);
   await fireEvent.press(await screen.findByText('Add closed hours'));
-  await choose('Start', '12:00 AM');
+  await chooseStart('12 AM', '12:00 AM');
   await choose('Length', 'All day');
   expect(screen.getByText('Sunday, All day')).toBeTruthy();
   await fireEvent.press(screen.getByText('Save closed hours'));

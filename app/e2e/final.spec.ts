@@ -198,8 +198,9 @@ test('the schedule time picker fits 320 px and reads on the 12-hour clock', asyn
   await expect(sheet).toBeVisible();
   // Several days, a start and a length (2026-11-11): the longest labels on one screen.
   await sheet.getByRole('button', { name: 'Sunday to Thursday', exact: true }).click();
-  await sheet.getByRole('button', { name: /^Start, / }).click();
-  await page.getByRole('radio', { name: '1:00 PM', exact: true }).click();
+  // The start is two wheels (2026-12-09): the hour, then the minutes.
+  await sheet.getByRole('radio', { name: '1 PM', exact: true }).click();
+  await sheet.getByRole('radio', { name: '1:00 PM', exact: true }).click();
   await sheet.getByRole('button', { name: /^Length, / }).click();
   await page.getByRole('radio', { name: '1 hour 30 minutes, until 2:30 PM', exact: true }).click();
   await expect(sheet.getByText('1 hour 30 minutes, until 2:30 PM', { exact: true })).toBeVisible();
@@ -221,7 +222,10 @@ test('closed message hours past midnight fit 320 px in Arabic, dark', async ({ p
   await expect(
     sheet.getByText('12 ساعة، حتى 8:00 ص في اليوم التالي', { exact: true }),
   ).toBeVisible();
-  await expect(sheet.getByRole('button', { name: 'البداية، 8:00 م', exact: true })).toBeVisible();
+  await expect(sheet.getByRole('radio', { name: '8:00 م', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   await page.waitForTimeout(800); // the sheet slides up; measure it in place
   const problems = (await overflowing(page)).map((p) => `closed hours sheet: ${p}`);
   await painted(page);
