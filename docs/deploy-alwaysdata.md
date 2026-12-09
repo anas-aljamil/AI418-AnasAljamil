@@ -148,20 +148,18 @@ line).
 
 Without it, the reset link is not sent. alwaysdata includes email on the free plan.
 
-1. In the panel, **Emails > Addresses > Add an address**: pick the domain (your
-   `<account>.alwaysdata.net` if the form offers it), a local part such as `no-reply`, and a
-   password (you never need to type it here).
+1. The account already has an address, `<account>@alwaysdata.net`, under **Emails >
+   Addresses** (domain alwaysdata.net). Use it as the sender; nothing to create.
 2. In `.env.alwaysdata` add:
    ```
    SMTP_HOST=smtp-<account>.alwaysdata.net
    SMTP_PORT=587
-   SMTP_FROM=no-reply@<account>.alwaysdata.net
+   SMTP_FROM=<account>@alwaysdata.net
    ```
    No `SMTP_USER` or `SMTP_PASSWORD`: a site on alwaysdata sends through its mail server without
    a login (alwaysdata documentation, "Using an email address").
 3. `py scripts/alwaysdata.py deploy`, then try **Forgot password?** with an account whose email
-   you can read. If the form had no `<account>.alwaysdata.net` domain, the address needs a
-   domain of your own added under **Domains** first.
+   you can read. Replies to that address land in the Roundcube webmail under **Emails**.
 
 ## Backups
 
