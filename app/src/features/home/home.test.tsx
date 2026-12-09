@@ -168,3 +168,28 @@ it('says so when no professor matches', async () => {
   await fireEvent.changeText(screen.getByLabelText('Search professors'), 'zzz');
   expect(await screen.findByText(/No professor matches “zzz”/)).toBeTruthy();
 });
+
+it('when nobody is in, names who is back first, with a button to their profile', async () => {
+  const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+  const away = (id: number, name: string, hours: number | null) =>
+    professor(id, name, 'away', {
+      status: { ...khalid.status, next_in_office: hours === null ? null : at(hours) },
+    });
+  const later = away(3, 'Reem Al-Dosari', 50);
+  const sooner = away(4, 'Faisal Al-Shammari', 26);
+  const unknown = away(5, 'Omar Al-Zahrani', null);
+  serve({ ...standard, 'GET /professors?department_id=1': page([later, unknown, sooner]) });
+  await renderWithProviders(<HomeScreen />);
+  expect(await screen.findByText(/^Dr\. Faisal Al-Shammari is back first: /)).toBeTruthy();
+  // The list: whoever is back soonest first, nobody-due last.
+  const rows = screen
+    .getAllByRole('button')
+    .map((b) => b.props.accessibilityLabel as string | undefined)
+    .filter((label) => label?.startsWith('Dr. ') && label.includes('Al-'));
+  expect(rows.map((label) => label?.split(',')[0])).toEqual([
+    'Dr. Faisal Al-Shammari',
+    'Dr. Reem Al-Dosari',
+    'Dr. Omar Al-Zahrani',
+  ]);
+  expect(screen.getByRole('button', { name: 'See Dr. Faisal' })).toBeTruthy();
+});

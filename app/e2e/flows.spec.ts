@@ -205,9 +205,9 @@ test('a cancellation frees time and the next student moves earlier in one tap', 
     ),
   ).toBe('2026-10-11 07:00:00/2026-10-11 07:30:00');
 
-  // ...then cancels it.
-  await lama.getByRole('button', { name: 'Done' }).click();
-  await lama.goto('/appointments'); // the profile has no tab bar
+  // ...then cancels it, going there from the booked moment.
+  await lama.getByRole('button', { name: 'See my appointments' }).click();
+  await expect(lama).toHaveURL(/\/appointments$/);
   await lama.getByRole('button', { name: 'Cancel appointment', exact: true }).first().click();
   await lama
     .getByRole('dialog', { name: 'Cancel this appointment?' })

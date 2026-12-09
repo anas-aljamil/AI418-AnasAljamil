@@ -109,8 +109,8 @@ test('a student books, the professor approves, the student sees Approved', async
   await sheet.getByRole('button', { name: /^Book \d{1,2}:\d\d [AP]M, 15 min$/ }).click(); // step 4
   await expect(student.getByText(/^Booked with Dr\. Noura Al-Harbi, /)).toBeVisible();
   await shoot(student, 'en-3-booked');
-  await student.getByRole('button', { name: 'Done' }).click();
-  await student.goto('/appointments');
+  await student.getByRole('button', { name: 'See my appointments' }).click();
+  await expect(student).toHaveURL(/\/appointments$/);
   await expect(student.getByText('Waiting for approval').first()).toBeVisible();
 
   const professor = await open(browser, 'n.alharbi@university.example');

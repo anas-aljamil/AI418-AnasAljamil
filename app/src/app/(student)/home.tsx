@@ -37,6 +37,8 @@ import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { useToast } from '@/components/Toast';
 import {
+  backFirst,
+  byAvailability,
   ConnectionNotice,
   CorridorSkeleton,
   inOfficeNow,
@@ -47,9 +49,9 @@ import { useStatusAnnouncement } from '@/features/home/useStatusAnnouncement';
 import { VoiceAssistant } from '@/features/voice/VoiceAssistant';
 import { usePinWithToast } from '@/features/professors/usePinWithToast';
 import { errorKey } from '@/lib/errors';
-import { greetingKey } from '@/lib/format';
+import { greetingKey, whenText } from '@/lib/format';
 import { useDebounced, useNow, useOnline } from '@/lib/hooks';
-import { departmentName, firstName, professorShortName } from '@/lib/names';
+import { departmentName, firstName, professorName, professorShortName } from '@/lib/names';
 import { useTheme } from '@/theme/ThemeProvider';
 import { layout, space, type Language } from '@/theme/tokens';
 
@@ -112,7 +114,9 @@ export default function HomeScreen() {
     departmentList.data !== undefined &&
     !departmentEmpty &&
     !departmentList.data.some((p) => p.status.status === 'in_office');
-  const rows = searching ? (search.data ?? []) : (departmentList.data ?? []);
+  const rows = searching ? (search.data ?? []) : byAvailability(departmentList.data ?? [], now);
+  // When nobody is in: who is back first, so the screen still answers "when can I go?".
+  const first = nobodyIn ? backFirst(departmentList.data ?? [], now) : null;
   const answer = pins.data?.length ? inOfficeNow(pins.data, language) : null;
 
   const greeting = (
@@ -257,7 +261,30 @@ export default function HomeScreen() {
               onRetry={() => departmentList.refetch()}
             />
           ) : null}
-          {nobodyIn ? <Text color="muted">{t('home.nobody_in')}</Text> : null}
+          {nobodyIn ? (
+            <View style={styles.nobody}>
+              <Text color="muted">{t('home.nobody_in')}</Text>
+              {first ? (
+                <>
+                  <Text>
+                    {t('home.back_first', {
+                      name: professorName(first.professor, language, t),
+                      when: whenText(first.at, now, t),
+                    })}
+                  </Text>
+                  <View style={styles.nobodyAction}>
+                    <Button
+                      variant="secondary"
+                      label={t('home.see_professor', {
+                        name: professorShortName(first.professor, language, t),
+                      })}
+                      onPress={() => openProfessor(first.professor)}
+                    />
+                  </View>
+                </>
+              ) : null}
+            </View>
+          ) : null}
           {departmentEmpty ? <Text color="muted">{t('home.department_empty')}</Text> : null}
         </>
       )}
@@ -294,6 +321,8 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  nobody: { gap: space.xs },
+  nobodyAction: { alignSelf: 'flex-start' },
   page: { paddingBottom: space.xl },
   band: { paddingHorizontal: space.md, paddingBottom: space.md },
   bandInner: { gap: space.sm },
