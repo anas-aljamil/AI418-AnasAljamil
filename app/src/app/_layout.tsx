@@ -96,6 +96,13 @@ function AppShell() {
   );
 }
 
+/** Removes the first screen the browser build's HTML draws (+html.tsx). */
+function removeBootScreen() {
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    document.getElementById('boot')?.remove();
+  }
+}
+
 const NATIVE_FONTS = {
   IBMPlexSansArabic_400Regular,
   IBMPlexSansArabic_500Medium,
@@ -117,6 +124,12 @@ export default function RootLayout() {
   useEffect(() => {
     initI18n().finally(() => setLanguageReady(true));
   }, []);
+
+  // The browser build's first screen (+html.tsx) stays until the app has drawn.
+  const ready = fontsReady && languageReady;
+  useEffect(() => {
+    if (ready) removeBootScreen();
+  }, [ready]);
 
   if (!fontsReady || !languageReady) return null;
 
