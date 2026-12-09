@@ -111,7 +111,10 @@ test('a student books, the professor approves, the student sees Approved', async
   await shoot(student, 'en-3-booked');
   await student.getByRole('button', { name: 'See my appointments' }).click();
   await expect(student).toHaveURL(/\/appointments$/);
-  await expect(student.getByText('Waiting for approval').first()).toBeVisible();
+  // The profile stays mounted under Appointments, its booked ticket hidden: look at what shows.
+  await expect(
+    student.getByText('Waiting for approval').locator('visible=true').first(),
+  ).toBeVisible();
 
   const professor = await open(browser, 'n.alharbi@university.example');
   await professor.getByRole('tab', { name: 'Requests' }).click();
@@ -121,7 +124,9 @@ test('a student books, the professor approves, the student sees Approved', async
 
   // The student's list catches up at the next poll, without reloading.
   await student.clock.runFor(POLL_MS + 1000);
-  await expect(student.getByText('Approved', { exact: true }).first()).toBeVisible();
+  await expect(
+    student.getByText('Approved', { exact: true }).locator('visible=true').first(),
+  ).toBeVisible();
   await shoot(student, 'en-4-appointments');
   expect(
     sql(
