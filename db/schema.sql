@@ -32,6 +32,7 @@ DROP TABLE IF EXISTS contact_messages;
 DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS messages;
 DROP TABLE IF EXISTS conversations;
+DROP TABLE IF EXISTS watches;
 DROP TABLE IF EXISTS pins;
 DROP TABLE IF EXISTS appointments;
 DROP TABLE IF EXISTS status_overrides;
@@ -366,6 +367,22 @@ CREATE TABLE pins (
         REFERENCES professors (professor_id) ON DELETE CASCADE ON UPDATE RESTRICT
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
+-- watches: "tell me when they're in" (2026-12-09). A student watches a professor once; the
+-- API turns the watch into a professor_in notification the first time the professor is in
+-- and deletes it, or deletes it unanswered 7 days after created_at (a rule of the API, not a
+-- stored column: an expiry would depend on created_at alone).
+CREATE TABLE watches (
+    student_id    INT      NOT NULL,
+    professor_id  INT      NOT NULL,
+    created_at    DATETIME NOT NULL DEFAULT (UTC_TIMESTAMP()),
+    PRIMARY KEY (student_id, professor_id),
+    KEY ix_watches_professor (professor_id),
+    CONSTRAINT fk_watches_student FOREIGN KEY (student_id)
+        REFERENCES students (student_id) ON DELETE CASCADE ON UPDATE RESTRICT,
+    CONSTRAINT fk_watches_professor FOREIGN KEY (professor_id)
+        REFERENCES professors (professor_id) ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
+
 -- conversations: one chat per student-professor pair.
 CREATE TABLE conversations (
     conversation_id  INT      NOT NULL AUTO_INCREMENT,
@@ -410,33 +427,43 @@ CREATE TABLE messages (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
 -- notifications: in-app notifications. The text is built by the app, not stored.
--- new_message links a conversation; every other type links an appointment.
+-- new_message links a conversation, professor_in links the professor who is in (a watch
+-- answered), every other type links an appointment.
 CREATE TABLE notifications (
     notification_id  INT         NOT NULL AUTO_INCREMENT,
     user_id          INT         NOT NULL,
     type             VARCHAR(25) COLLATE utf8mb4_0900_bin NOT NULL,
     appointment_id   INT         NULL,
     conversation_id  INT         NULL,
+    professor_id     INT         NULL,
     created_at       DATETIME    NOT NULL DEFAULT (UTC_TIMESTAMP()),
     read_at          DATETIME    NULL,
     PRIMARY KEY (notification_id),
     KEY ix_notifications_user_time (user_id, created_at),
     KEY ix_notifications_appointment (appointment_id),
     KEY ix_notifications_conversation (conversation_id),
+    KEY ix_notifications_professor (professor_id),
     CONSTRAINT fk_notifications_user FOREIGN KEY (user_id)
         REFERENCES users (user_id) ON DELETE CASCADE ON UPDATE RESTRICT,
     CONSTRAINT fk_notifications_appointment FOREIGN KEY (appointment_id)
         REFERENCES appointments (appointment_id) ON DELETE CASCADE ON UPDATE RESTRICT,
     CONSTRAINT fk_notifications_conversation FOREIGN KEY (conversation_id)
         REFERENCES conversations (conversation_id) ON DELETE CASCADE ON UPDATE RESTRICT,
+    CONSTRAINT fk_notifications_professor FOREIGN KEY (professor_id)
+        REFERENCES professors (professor_id) ON DELETE CASCADE ON UPDATE RESTRICT,
     CONSTRAINT ck_notifications_type CHECK (type IN ('appointment_requested', 'appointment_approved',
                                                      'appointment_declined', 'appointment_cancelled',
                                                      'appointment_moved', 'slot_freed',
                                                      'time_proposed', 'proposal_accepted',
-                                                     'proposal_declined', 'new_message')),
+                                                     'proposal_declined', 'new_message',
+                                                     'professor_in')),
     CONSTRAINT ck_notifications_reference CHECK (
-        (type = 'new_message' AND conversation_id IS NOT NULL AND appointment_id IS NULL)
-        OR (type <> 'new_message' AND appointment_id IS NOT NULL AND conversation_id IS NULL)),
+        (type = 'new_message' AND conversation_id IS NOT NULL
+             AND appointment_id IS NULL AND professor_id IS NULL)
+        OR (type = 'professor_in' AND professor_id IS NOT NULL
+             AND appointment_id IS NULL AND conversation_id IS NULL)
+        OR (type NOT IN ('new_message', 'professor_in') AND appointment_id IS NOT NULL
+             AND conversation_id IS NULL AND professor_id IS NULL)),
     CONSTRAINT ck_notifications_read_after_created CHECK (read_at >= created_at)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 

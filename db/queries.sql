@@ -869,7 +869,57 @@ WHERE pn.professor_id IS NULL;
 
 
 -- =============================================================================
--- 15. conversations
+-- 15. watches
+-- =============================================================================
+
+-- W1. Saad's watches with each professor's live status; the API answers those whose
+--     professor is in (App: the bell on the professor profile, the professor_in notice).
+SELECT u.full_name_en, w.created_at, s.effective_status,
+       s.effective_status = 'in_office' AS answered_now
+FROM watches AS w
+INNER JOIN users AS u ON u.user_id = w.professor_id
+INNER JOIN v_professor_current_status AS s ON s.professor_id = w.professor_id
+WHERE w.student_id = 9
+ORDER BY w.created_at;
+
+-- W2. Aggregate: most watched professors.
+SELECT u.full_name_en, COUNT(*) AS watched_by, MIN(w.created_at) AS oldest_watch
+FROM watches AS w
+INNER JOIN users AS u ON u.user_id = w.professor_id
+GROUP BY w.professor_id, u.full_name_en
+ORDER BY watched_by DESC, u.full_name_en;
+
+-- W3. Aggregate: students waiting on two or more professors.
+SELECT u.full_name_en, COUNT(*) AS watching
+FROM watches AS w
+INNER JOIN users AS u ON u.user_id = w.student_id
+GROUP BY w.student_id, u.full_name_en
+HAVING COUNT(*) >= 2;
+
+-- W4. Watches that end within two days (a watch ends 7 days after it was made).
+SELECT student_id, professor_id, created_at, created_at + INTERVAL 7 DAY AS ends_at
+FROM watches
+WHERE created_at BETWEEN UTC_TIMESTAMP() - INTERVAL 7 DAY AND UTC_TIMESTAMP() - INTERVAL 5 DAY
+ORDER BY created_at;
+
+-- W5. Watched professors the student has not pinned (a watch does not need a pin).
+SELECT su.full_name_en AS student, pu.full_name_en AS professor
+FROM watches AS w
+LEFT JOIN pins AS pn ON pn.student_id = w.student_id AND pn.professor_id = w.professor_id
+INNER JOIN users AS su ON su.user_id = w.student_id
+INNER JOIN users AS pu ON pu.user_id = w.professor_id
+WHERE pn.student_id IS NULL
+ORDER BY student, professor;
+
+-- W6. Watches the next notification poll answers: the professor is in now.
+SELECT su.full_name_en AS student, n.full_name_en AS professor, n.building_code, n.room_number
+FROM watches AS w
+INNER JOIN v_professors_in_office_now AS n ON n.professor_id = w.professor_id
+INNER JOIN users AS su ON su.user_id = w.student_id;
+
+
+-- =============================================================================
+-- 16. conversations
 -- =============================================================================
 
 -- C1. Dr. Noura's conversations, latest first, with unread count. App: Messages.
@@ -931,7 +981,7 @@ ORDER BY created_at;
 
 
 -- =============================================================================
--- 16. messages
+-- 17. messages
 -- =============================================================================
 
 -- M1. One conversation in order, with the sender's name. App: conversation.
@@ -995,7 +1045,7 @@ ORDER BY m.created_at;
 
 
 -- =============================================================================
--- 17. notifications
+-- 18. notifications
 -- =============================================================================
 
 -- N1. Dr. Noura's notifications with the sentence the app shows. App: bell.
@@ -1007,6 +1057,7 @@ SELECT n.notification_id,
            WHEN 'appointment_cancelled' THEN CONCAT('Appointment with ', other.full_name_en, ' cancelled')
            WHEN 'appointment_moved'     THEN CONCAT(other.full_name_en, ' moved the appointment earlier')
            WHEN 'slot_freed'            THEN CONCAT('Time opened before your appointment with ', other.full_name_en)
+           WHEN 'professor_in'          THEN CONCAT(other.full_name_en, ' is in their office now')
            ELSE CONCAT('New message from ', other.full_name_en)
        END AS shown_as,
        n.created_at, n.read_at IS NULL AS is_new
@@ -1014,7 +1065,8 @@ FROM notifications AS n
 LEFT JOIN appointments AS a  ON a.appointment_id = n.appointment_id
 LEFT JOIN conversations AS c ON c.conversation_id = n.conversation_id
 INNER JOIN users AS other ON other.user_id =
-      CASE WHEN a.appointment_id IS NOT NULL
+      CASE WHEN n.professor_id IS NOT NULL THEN n.professor_id
+           WHEN a.appointment_id IS NOT NULL
            THEN IF(a.student_id = n.user_id, a.professor_id, a.student_id)
            ELSE IF(c.student_id = n.user_id, c.professor_id, c.student_id) END
 WHERE n.user_id = 1
@@ -1051,15 +1103,17 @@ HAVING AVG(TIMESTAMPDIFF(MINUTE, created_at, read_at)) > 30
 ORDER BY average_minutes_to_read DESC;
 
 -- N6. Check: notifications sent to someone outside their appointment or conversation (expected: none).
+--     professor_in goes to the student who watched, so it is left out here.
 SELECT n.notification_id
 FROM notifications AS n
 LEFT JOIN appointments AS a  ON a.appointment_id = n.appointment_id
 LEFT JOIN conversations AS c ON c.conversation_id = n.conversation_id
-WHERE n.user_id NOT IN (COALESCE(a.student_id, c.student_id), COALESCE(a.professor_id, c.professor_id));
+WHERE n.type <> 'professor_in'
+  AND n.user_id NOT IN (COALESCE(a.student_id, c.student_id), COALESCE(a.professor_id, c.professor_id));
 
 
 -- =============================================================================
--- 18. contact_messages
+-- 19. contact_messages
 -- =============================================================================
 
 -- CM1. Open messages, oldest first, with the sender's role if they have an account.
@@ -1115,7 +1169,7 @@ ORDER BY messages DESC;
 
 
 -- =============================================================================
--- 19. across tables
+-- 20. across tables
 -- =============================================================================
 
 -- X1. Saad's activity timeline: bookings, messages and pins (UNION ALL).
@@ -1154,7 +1208,7 @@ ORDER BY student_id, professor_id;
 
 
 -- =============================================================================
--- 20. double-booking trigger demo
+-- 21. double-booking trigger demo
 -- =============================================================================
 
 -- T1. Remove a demo procedure left from an earlier run.

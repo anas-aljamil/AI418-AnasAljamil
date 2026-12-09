@@ -26,6 +26,7 @@ The project brief proposed User, Student, Professor, Department, OfficeHourSlot,
 | New `conversations` table; `messages.sender_role` replaces sender/recipient ids | Storing both `sender_id` and `recipient_id` on each message repeats the pair on every row, and allows a message whose participants contradict its thread. With a conversation row, the pair is stored once, and `sender_role` identifies the sender among exactly two participants. |
 | New `colleges` table (added 2026-10-05) | Departments are grouped by college. Putting the college name on `departments` would create `department_id -> college -> college name` and repeat each name for every department of the college. |
 | New `pins` table | Needed by the student home screen ("My professors"). It is an M:N relationship, so it gets its own table. |
+| New `watches` table; `notifications.professor_id` (owner request 2026-12-09, "tell me when they're in") | A student asking to be told when a professor is next in is again an M:N relationship with one attribute (when it was asked), so it is a table like `pins`, not a flag on `pins` (a student may watch a professor they never pinned). It has no expiry column: a watch ends 7 days after `created_at`, which an expiry column would only repeat (`created_at -> expires_at`, a transitive dependency). The notification that answers a watch is about a professor, not an appointment or a conversation, so `notifications` gains a third optional reference, `professor_id`. |
 | Admin has no subtype table | Admins have no attributes beyond `users`. |
 | New `contact_messages` table (owner request 2026-11-16) | Messages sent from Help and contact are facts of their own, not about any other entity: one row per message. The sender need not have an account, so the link to `users` is optional. |
 | New column `appointments.decline_reason` (owner request 2026-11-16) | The reason a professor gives when declining is one fact about one appointment, so it is a column of `appointments`, not a table. |
@@ -115,6 +116,13 @@ Surrogate keys (`*_id`) are written in **bold** where they are the primary key. 
 - 2NF: `created_at` depends on the whole pair (the moment *this* student pinned *this* professor), not on either half alone.
 - **BCNF**.
 
+### watches
+- Candidate key: **(student_id, professor_id)**.
+- FDs: `(student_id, professor_id) -> created_at`.
+- 2NF: `created_at` depends on the whole pair. When the watch ends (7 days later) is derived from it and not stored.
+- A watch that has been answered is deleted (its `professor_in` notification records that it happened), so no "answered" flag is needed.
+- **BCNF**.
+
 ### conversations
 - Candidate keys: **conversation_id**, `(student_id, professor_id)`.
 - FDs: `conversation_id -> student_id, professor_id, created_at`; `(student_id, professor_id) -> conversation_id`.
@@ -128,8 +136,8 @@ Surrogate keys (`*_id`) are written in **bold** where they are the primary key. 
 
 ### notifications
 - Candidate key: **notification_id**.
-- FDs: `notification_id -> user_id, type, appointment_id, conversation_id, created_at, read_at`.
-- The notification text is not stored. It is rendered from `type` and the linked appointment or conversation, in the reader's language. Storing it would duplicate appointment data and freeze one language.
+- FDs: `notification_id -> user_id, type, appointment_id, conversation_id, professor_id, created_at, read_at`.
+- The notification text is not stored. It is rendered from `type` and the linked appointment, conversation or professor (`professor_in`, since 2026-12-09), in the reader's language. Storing it would duplicate appointment data and freeze one language.
 - The rule "exactly the reference that matches the type is set" is a `CHECK` constraint, not a functional dependency.
 - **BCNF**.
 
