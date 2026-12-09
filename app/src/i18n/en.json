@@ -300,7 +300,8 @@
     "PHOTO_INVALID": "Choose a JPEG, PNG or WebP picture of at most 256 KB.",
     "NO_PROPOSAL": "There is no other time to answer any more. Pull down to refresh.",
     "PROPOSAL_SAME_TIME": "That is the time already booked. Choose another one.",
-    "RESET_LINK_INVALID": "This link no longer works. Ask for a new one."
+    "RESET_LINK_INVALID": "This link no longer works. Ask for a new one.",
+    "PROFESSOR_IN": "They are in their office now."
   },
   "home": {
     "search_label": "Search professors",
@@ -879,7 +880,8 @@
     "slot_freed": "The appointment before yours with {{name}} was cancelled. Move yours earlier? It is {{when}}",
     "time_proposed": "{{name}} suggests another time for your appointment {{when}}",
     "proposal_accepted": "{{name}} accepted the time you suggested, now {{when}}",
-    "proposal_declined": "{{name}} kept the original time, {{when}}"
+    "proposal_declined": "{{name}} kept the original time, {{when}}",
+    "professor_in": "{{name}} is in their office now"
   },
   "time_picker": {
     "length": "Length",
@@ -1072,5 +1074,17 @@
     "invalid_title": "This link no longer works",
     "invalid_body": "It was used already, is older than 30 minutes, or a newer link was sent. Ask for a new one.",
     "new_link": "Email me a new link"
+  },
+  "watch": {
+    "offer": "Not in right now. Want to know when {{name}} is?",
+    "how": "One notice in the app the next time they are in. It stops after a week.",
+    "start": "Tell me when they're in",
+    "start_label": "Tell me when {{name}} is in",
+    "waiting": "We'll tell you when {{name}} is in",
+    "until": "Waiting until {{date}}",
+    "stop": "Stop",
+    "stop_label": "Stop waiting for {{name}}",
+    "started": "We'll tell you when {{name}} is in.",
+    "stopped": "Stopped waiting for {{name}}."
   }
 }

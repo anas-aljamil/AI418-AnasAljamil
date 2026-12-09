@@ -25,7 +25,7 @@ def scalar(connection, sql: str, **params):
 
 
 def counts(connection) -> dict[str, int]:
-    tables = ("schedule_blocks", "booking_periods", "status_overrides", "pins", "messages")
+    tables = ("schedule_blocks", "booking_periods", "status_overrides", "pins", "watches", "messages")
     return {t: scalar(connection, f"SELECT COUNT(*) FROM {t}") for t in tables}
 
 
@@ -79,6 +79,7 @@ def test_reset_puts_the_demo_back_and_keeps_real_users(client, connection):
         {"p": NORA},
     )
     connection.execute(text("DELETE FROM pins WHERE student_id = :s"), {"s": SAAD})
+    connection.execute(text("DELETE FROM watches WHERE student_id = :s"), {"s": SAAD})
     connection.execute(
         text(
             "INSERT INTO messages (conversation_id, sender_role, body, created_at)"

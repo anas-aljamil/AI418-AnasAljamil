@@ -48,6 +48,7 @@ EMAILS = {
     YOUSEF: "y.alghamdi@university.example",
     MAHA: "m.alanazi@university.example",
     ZIYAD: "z.alshammari@university.example",
+    SARAH: "s.collins@university.example",
     HESSA: "h.almansour@university.example",
 }
 ADMIN_EMAIL = "admin@university.example"

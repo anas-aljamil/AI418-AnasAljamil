@@ -536,6 +536,31 @@ export function usePinToggle() {
   });
 }
 
+/** "Tell me when they're in": the profile shows the watch at once; the server's answer wins. */
+export function useWatchToggle() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ professor, on }: { professor: ProfessorDetail; on: boolean }) =>
+      api<void>(`/me/watches/${professor.professor_id}`, on ? 'PUT' : 'DELETE'),
+    onMutate: async ({ professor, on }) => {
+      const key = queryKeys.professor(professor.professor_id);
+      await client.cancelQueries({ queryKey: key });
+      const before = client.getQueryData<ProfessorDetail>(key);
+      const ends = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      client.setQueryData<ProfessorDetail>(key, (current) =>
+        current ? { ...current, watching_until: on ? ends : null } : current,
+      );
+      return { key, before };
+    },
+    onError: (_error, _variables, context) => {
+      if (context) client.setQueryData(context.key, context.before);
+    },
+    onSettled: (_data, _error, { professor }) => {
+      client.invalidateQueries({ queryKey: queryKeys.professor(professor.professor_id) });
+    },
+  });
+}
+
 // --- chat and notifications (P5) ------------------------------------------------
 
 /** An open thread polls a little faster than lists (still within 15-30 s, CLAUDE.md Section 5). */

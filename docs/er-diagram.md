@@ -30,6 +30,8 @@ erDiagram
     PROFESSORS ||--o{ APPOINTMENTS : receives
     STUDENTS ||--o{ PINS : pins
     PROFESSORS ||--o{ PINS : "is pinned in"
+    STUDENTS ||--o{ WATCHES : watches
+    PROFESSORS ||--o{ WATCHES : "is watched in"
     STUDENTS ||--o{ CONVERSATIONS : "chats in"
     PROFESSORS ||--o{ CONVERSATIONS : "chats in"
     CONVERSATIONS ||--|{ MESSAGES : contains
@@ -38,6 +40,7 @@ erDiagram
     USERS |o--o{ CONTACT_MESSAGES : sends
     APPOINTMENTS |o--o{ NOTIFICATIONS : "is about"
     CONVERSATIONS |o--o{ NOTIFICATIONS : "is about"
+    PROFESSORS |o--o{ NOTIFICATIONS : "is in, says"
 
     COLLEGES {
         int college_id PK
@@ -160,6 +163,11 @@ erDiagram
         int professor_id PK, FK
         datetime created_at
     }
+    WATCHES {
+        int student_id PK, FK
+        int professor_id PK, FK
+        datetime created_at "the API ends it after 7 days"
+    }
     CONVERSATIONS {
         int conversation_id PK
         int student_id FK "UK (student_id, professor_id)"
@@ -180,9 +188,10 @@ erDiagram
     NOTIFICATIONS {
         int notification_id PK
         int user_id FK
-        varchar type "6 appointment types | new_message"
+        varchar type "9 appointment types | new_message | professor_in"
         int appointment_id FK "nullable"
         int conversation_id FK "nullable"
+        int professor_id FK "nullable; professor_in only"
         datetime created_at
         datetime read_at "nullable"
     }
@@ -217,10 +226,11 @@ erDiagram
 | Student **books** Appointment | 1 : 0..N | Appointment total; Student partial | `NOT NULL` FK, `ON DELETE CASCADE` |
 | Professor **receives** Appointment | 1 : 0..N | Appointment total; Professor partial | `NOT NULL` FK, `ON DELETE CASCADE` |
 | Student **pins** Professor | M : N (via `pins`) | Both partial | Composite PK `(student_id, professor_id)` |
+| Student **watches** Professor ("tell me when they're in") | M : N (via `watches`) | Both partial | Composite PK `(student_id, professor_id)`, both FKs `ON DELETE CASCADE` |
 | Student **chats with** Professor | M : N (via `conversations`), at most one conversation per pair | Both partial | `UNIQUE (student_id, professor_id)` |
 | Conversation **contains** Message | 1 : 1..N | Message total; Conversation total (the API creates a conversation together with its first message) | `NOT NULL` FK, `ON DELETE CASCADE`; the 1..N minimum is API-enforced and seed-checked |
 | User **receives** Notification | 1 : 0..N | Notification total; User partial | `NOT NULL` FK, `ON DELETE CASCADE` |
-| Notification **is about** Appointment or Conversation | N : 0..1 each, exactly one of the two | Notification total over the pair | `ck_notifications_reference` CHECK |
+| Notification **is about** Appointment, Conversation or Professor | N : 0..1 each, exactly one of the three | Notification total over the three | `ck_notifications_reference` CHECK (professor only for `professor_in`) |
 | User **sends** ContactMessage | 0..1 : 0..N | Both partial (the form is open without an account; most users never write) | `contact_messages.user_id` nullable, `ON DELETE SET NULL` |
 
 ## 3. Chen-notation description
@@ -297,6 +307,7 @@ Each line reads: relationship (diamond), the two entities with their cardinality
 | BOOKS | STUDENT (1) | APPOINTMENT (N) | partial | **total** | none |
 | RECEIVES | PROFESSOR (1) | APPOINTMENT (N) | partial | **total** | none |
 | PINS | STUDENT (M) | PROFESSOR (N) | partial | partial | created_at (when the pin was made) |
+| WATCHES | STUDENT (M) | PROFESSOR (N) | partial | partial | created_at (when the watch was made; it ends 7 days later) |
 | STARTS | STUDENT (1) | CONVERSATION (N) | partial | **total** | none |
 | ANSWERS | PROFESSOR (1) | CONVERSATION (N) | partial | **total** | none |
 | CONTAINS | CONVERSATION (1) | MESSAGE (N) | **total** (at least one message) | **total** | none |
@@ -304,13 +315,14 @@ Each line reads: relationship (diamond), the two entities with their cardinality
 | NOTIFIES | USER (1) | NOTIFICATION (N) | partial | **total** | none |
 | ABOUT_APPOINTMENT | APPOINTMENT (1) | NOTIFICATION (N) | partial | partial (only appointment notifications) | none |
 | ABOUT_CONVERSATION | CONVERSATION (1) | NOTIFICATION (N) | partial | partial (only message notifications) | none |
+| ABOUT_PROFESSOR | PROFESSOR (1) | NOTIFICATION (N) | partial | partial (only professor_in notifications) | none |
 | SENDS | USER (1) | CONTACT_MESSAGE (N) | partial | partial (a message may come from someone without an account) | none |
 
 Constraints to note beside the diagram:
 - **CONVERSATION** together with STARTS and ANSWERS forms at most one conversation per student-professor pair (`UNIQUE (student_id, professor_id)`). It is drawn as an entity rather than an M:N diamond because MESSAGE and NOTIFICATION relate to it.
-- **NOTIFICATION** takes part in exactly one of ABOUT_APPOINTMENT and ABOUT_CONVERSATION, chosen by its type (`ck_notifications_reference`).
+- **NOTIFICATION** takes part in exactly one of ABOUT_APPOINTMENT, ABOUT_CONVERSATION and ABOUT_PROFESSOR, chosen by its type (`ck_notifications_reference`).
 - **SKIPPED_DATE** takes part in exactly one of SKIPS_BLOCK, SKIPS_PERIOD and SKIPS_CLOSURE (triggers `trg_skipped_dates_one_parent_*`; a CHECK is not allowed on columns with a CASCADE action), and only for a weekly parent.
-- **PINS** is the only relationship with its own attribute. In the relational schema it becomes the `pins` table with composite key (student_id, professor_id).
+- **PINS** and **WATCHES** are the only relationships with their own attribute (created_at). In the relational schema each becomes a table with composite key (student_id, professor_id): `pins` and `watches`.
 
 ## 4. Specialization in the relational schema
 

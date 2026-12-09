@@ -184,6 +184,10 @@ MUST_FAIL = [
      "starts_at = '2026-10-11 07:35:00', ends_at = '2026-10-11 07:50:00' WHERE appointment_id = 4", SIGNAL),
     ("pins: a student pins a professor only once",
      "INSERT INTO pins (student_id, professor_id) VALUES (9, 1)", DUPLICATE),
+    ("watches: a student watches a professor only once",
+     "INSERT INTO watches (student_id, professor_id) VALUES (9, 1)", DUPLICATE),
+    ("watches: only a student can watch (a professor id is not a student)",
+     "INSERT INTO watches (student_id, professor_id) VALUES (2, 1)", FK_CHILD),
     ("conversations: one conversation per student-professor pair",
      "INSERT INTO conversations (student_id, professor_id) VALUES (9, 1)", DUPLICATE),
     ("conversations: both sides must be student and professor",
@@ -201,6 +205,11 @@ MUST_FAIL = [
      "INSERT INTO notifications (user_id, type, conversation_id) VALUES (9, 'appointment_approved', 1)", CHECK_FAILED),
     ("notifications: 'time freed before yours' must link an appointment",
      "INSERT INTO notifications (user_id, type, conversation_id) VALUES (9, 'slot_freed', 1)", CHECK_FAILED),
+    ("notifications: professor_in must link the professor, not an appointment",
+     "INSERT INTO notifications (user_id, type, appointment_id) VALUES (9, 'professor_in', 6)", CHECK_FAILED),
+    ("notifications: an appointment type cannot also link a professor",
+     "INSERT INTO notifications (user_id, type, appointment_id, professor_id) "
+     "VALUES (9, 'appointment_approved', 6, 1)", CHECK_FAILED),
     ("notifications: unknown type",
      "INSERT INTO notifications (user_id, type, appointment_id) VALUES (9, 'appointment_shrunk', 6)", CHECK_FAILED),
     ("appointments: a decline reason on an appointment that was not declined",
@@ -262,6 +271,7 @@ MUST_SUCCEED = [
      "SELECT (SELECT COUNT(*) FROM students WHERE student_id = 9)"
      " + (SELECT COUNT(*) FROM appointments WHERE student_id = 9)"
      " + (SELECT COUNT(*) FROM pins WHERE student_id = 9)"
+     " + (SELECT COUNT(*) FROM watches WHERE student_id = 9)"
      " + (SELECT COUNT(*) FROM conversations WHERE student_id = 9)"
      " + (SELECT COUNT(*) FROM messages WHERE conversation_id = 1)"
      " + (SELECT COUNT(*) FROM notifications WHERE user_id = 9)", "0"),
@@ -272,7 +282,8 @@ MUST_SUCCEED = [
      " + (SELECT COUNT(*) FROM booking_periods WHERE professor_id = 1)"
      " + (SELECT COUNT(*) FROM chat_closed_hours WHERE professor_id = 1)"
      " + (SELECT COUNT(*) FROM status_overrides WHERE professor_id = 1)"
-     " + (SELECT COUNT(*) FROM appointments WHERE professor_id = 1)", "0"),
+     " + (SELECT COUNT(*) FROM appointments WHERE professor_id = 1)"
+     " + (SELECT COUNT(*) FROM watches WHERE professor_id = 1)", "0"),
     ("defaults: new rows get role, locale, active flag and timestamps automatically",
      "INSERT INTO users (user_id, email, password_hash, role, full_name_ar, full_name_en) "
      "VALUES (100, 'new@university.example', 'argon2-placeholder-hash', 'student', 'اسم', 'Name'); "
@@ -433,12 +444,23 @@ def run_seed_invariants() -> list[tuple[bool, str, str]]:
           "ON c.conversation_id = m.conversation_id WHERE m.created_at < c.created_at"),
         "conversations have 1..N messages, none before opening")
 
-    # Notifications go to a participant of the linked appointment or conversation.
+    # Notifications go to a participant of the linked appointment or conversation;
+    # professor_in goes to a student (the one whose watch it answered).
     add(q("SELECT n.notification_id FROM notifications n "
           "LEFT JOIN appointments a ON a.appointment_id = n.appointment_id "
           "LEFT JOIN conversations c ON c.conversation_id = n.conversation_id "
-          "WHERE n.user_id NOT IN (COALESCE(a.student_id, c.student_id), COALESCE(a.professor_id, c.professor_id))"),
-        "notifications only reach participants")
+          "WHERE n.type <> 'professor_in' AND n.user_id NOT IN "
+          "(COALESCE(a.student_id, c.student_id), COALESCE(a.professor_id, c.professor_id)) "
+          "UNION SELECT n.notification_id FROM notifications n "
+          "LEFT JOIN students s ON s.student_id = n.user_id "
+          "WHERE n.type = 'professor_in' AND s.student_id IS NULL"),
+        "notifications only reach participants (professor_in: a student)")
+
+    # Watches wait at most 7 days (the API deletes older ones); the seed's are from the
+    # week before the demo moment, Monday 2026-10-05 07:00 UTC.
+    add(q("SELECT student_id, professor_id FROM watches "
+          "WHERE created_at NOT BETWEEN '2026-09-28 07:00:00' AND '2026-10-05 07:00:00'"),
+        "seed watches are at most 7 days old at the demo moment")
 
     # A professor's weekly blocks never overlap (enforced by the API).
     add(q("SELECT a.block_id, b.block_id FROM schedule_blocks a JOIN schedule_blocks b "

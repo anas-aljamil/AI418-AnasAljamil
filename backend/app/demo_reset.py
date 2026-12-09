@@ -8,7 +8,7 @@ the demo would show strangers' leftovers. This puts back, moved to the current w
   admin, whose password is private;
 - the seed professors' timetable, booking times, closed message hours, skipped dates and status;
 - what involves seed accounts only: their appointments, conversations and messages, the seed
-  students' pins, notifications to seed accounts, contact messages they sent, the seed rows.
+  students' pins and watches, notifications to seed accounts, contact messages they sent, the seed rows.
 Anything that involves a real (signed-up) user stays as it is, e.g. a real student's booking
 with a seed professor and its notifications. A seed appointment whose time a real booking
 has taken meanwhile is left out (the overlap guards refuse it).
@@ -45,6 +45,7 @@ RESTORED = (
     "status_overrides",
     "appointments",
     "pins",
+    "watches",
     "conversations",
     "messages",
     "notifications",
@@ -189,6 +190,7 @@ def reset(connection: Connection, seed_sql: str, today: date) -> dict[str, int]:
     cursor.execute(f"DELETE FROM conversations WHERE {own}", pair)
     cursor.execute(f"DELETE FROM appointments WHERE {own}", pair)
     cursor.execute(f"DELETE FROM pins WHERE student_id IN ({s})", students)
+    cursor.execute(f"DELETE FROM watches WHERE student_id IN ({s})", students)
     for table in ("schedule_blocks", "booking_periods", "chat_closed_hours", "status_overrides"):
         # Skipped dates go with their rows (ON DELETE CASCADE).
         cursor.execute(f"DELETE FROM {table} WHERE professor_id IN ({f})", professors)
@@ -210,6 +212,7 @@ def reset(connection: Connection, seed_sql: str, today: date) -> dict[str, int]:
         "skipped_dates",
         "status_overrides",
         "pins",
+        "watches",
         "conversations",
         "messages",
         "contact_messages",

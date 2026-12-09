@@ -30,6 +30,7 @@ from app.models import (
     StatusOverride,
     Student,
     User,
+    Watch,
 )
 from app.schemas import (
     AccountSelfIn,
@@ -48,7 +49,7 @@ from app.schemas import (
     StatusOut,
     StudentSelfIn,
 )
-from app.services import accounts, directory
+from app.services import accounts, directory, watches
 from app.services.occurrence import Draft, intervals, occurs_on
 from app.services.schedule import RULES, ensure_free
 from app.services.status import effective_status, override_end
@@ -436,6 +437,49 @@ def unpin(
     professor_id: int, user: User = Depends(current_student), db: Session = Depends(get_db)
 ) -> Response:
     existing = db.get(Pin, (user.user_id, professor_id))
+    if existing is not None:
+        db.delete(existing)
+        db.commit()
+    return Response(status_code=204)
+
+
+# --- student: "tell me when they're in" ---------------------------------------
+
+
+@router.put(
+    "/watches/{professor_id}",
+    status_code=204,
+    summary="Tell me the next time this professor is in (idempotent; ends after 7 days)",
+)
+def watch(
+    professor_id: int,
+    user: User = Depends(current_student),
+    db: Session = Depends(get_db),
+    clock: Clock = Depends(get_clock),
+) -> Response:
+    now = clock.now()
+    found = directory.load_professors(db, ids=[professor_id])
+    if not found:
+        raise not_found("Professor")
+    override = directory.latest_overrides(db, now, [professor_id]).get(professor_id)
+    if effective_status(now, found[0].blocks, override).status == "in_office":
+        raise AppError(409, "PROFESSOR_IN", "This professor is in their office now.")
+    existing = db.get(Watch, (user.user_id, professor_id))
+    if existing is not None and watches.watch_end(existing) <= now:
+        db.delete(existing)  # ended unanswered: start a new one
+        db.flush()
+        existing = None
+    if existing is None:
+        db.add(Watch(student_id=user.user_id, professor_id=professor_id, created_at=now))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.delete("/watches/{professor_id}", status_code=204, summary="Stop waiting for this professor")
+def unwatch(
+    professor_id: int, user: User = Depends(current_student), db: Session = Depends(get_db)
+) -> Response:
+    existing = db.get(Watch, (user.user_id, professor_id))
     if existing is not None:
         db.delete(existing)
         db.commit()

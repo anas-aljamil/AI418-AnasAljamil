@@ -1,5 +1,6 @@
 """In-app notifications (polled; no push, CLAUDE.md Section 3). The client writes the text
-from the type, the other person (actor) and, for appointments, the start time."""
+from the type, the other person (actor) and, for appointments, the start time. A student's
+poll also answers their "tell me when they're in" watches (services/watches.py)."""
 
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy import func, select, update
@@ -12,6 +13,7 @@ from app.db import get_db
 from app.deps import get_current_user
 from app.models import Appointment, Conversation, Message, Notification, User
 from app.schemas import NotificationOut, ReadIn, UnreadOut
+from app.services import watches
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
@@ -24,6 +26,8 @@ def notification_out(db: Session, notification: Notification, user: User) -> Not
         actor_id = (
             appointment.professor_id if user.user_id == appointment.student_id else appointment.student_id
         )
+    elif notification.professor_id is not None:
+        actor_id = notification.professor_id
     elif notification.conversation_id is not None:
         conversation = db.get(Conversation, notification.conversation_id)
         actor_id = (
@@ -46,7 +50,10 @@ def list_notifications(
     page: PageParams = Depends(page_params),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    clock: Clock = Depends(get_clock),
 ) -> Page[NotificationOut]:
+    if user.role == "student":
+        watches.answer(db, user.user_id, clock.now())
     where = Notification.user_id == user.user_id
     total = db.scalar(select(func.count()).select_from(Notification).where(where))
     rows = db.scalars(
@@ -65,7 +72,14 @@ def list_notifications(
 
 
 @router.get("/unread", response_model=UnreadOut, summary="Unread counts for the badges")
-def unread_counts(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> UnreadOut:
+def unread_counts(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    clock: Clock = Depends(get_clock),
+) -> UnreadOut:
+    # The app polls this every 20 seconds: the moment to answer "tell me when they're in".
+    if user.role == "student":
+        watches.answer(db, user.user_id, clock.now())
     notifications = db.scalar(
         select(func.count())
         .select_from(Notification)

@@ -33,7 +33,7 @@ QUERIES = ROOT / "db" / "queries.sql"
 TABLES = [
     "colleges",
     "departments", "users", "offices", "students", "professors", "schedule_blocks",
-    "booking_periods", "chat_closed_hours", "skipped_dates", "status_overrides", "appointments", "pins", "conversations", "messages", "notifications",
+    "booking_periods", "chat_closed_hours", "skipped_dates", "status_overrides", "appointments", "pins", "watches", "conversations", "messages", "notifications",
     "contact_messages",
 ]
 MIN_QUERIES, MIN_AGGREGATES = 5, 2

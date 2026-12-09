@@ -12,6 +12,7 @@ import CalendarCheck from 'lucide-react-native/icons/calendar-check';
 import CalendarClock from 'lucide-react-native/icons/calendar-clock';
 import CalendarX from 'lucide-react-native/icons/calendar-x';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
+import BellRing from 'lucide-react-native/icons/bell-ring';
 import MessageCircle from 'lucide-react-native/icons/message-circle';
 
 import { useColumn } from '@/lib/layout';
@@ -34,9 +35,11 @@ import { participantName, spokenList } from '@/lib/names';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space, type Language } from '@/theme/tokens';
 
-/** What happened, as a picture: a message, an appointment that went ahead, one that did not. */
+/** What happened, as a picture: a message, a professor now in, an appointment that went ahead, one
+ * that did not. */
 function iconFor(type: AppNotification['type']): IconComponent {
   if (type === 'new_message') return MessageCircle;
+  if (type === 'professor_in') return BellRing;
   if (type === 'appointment_approved' || type === 'proposal_accepted') return CalendarCheck;
   if (type === 'appointment_declined' || type === 'appointment_cancelled') return CalendarX;
   return CalendarClock;
@@ -74,6 +77,8 @@ function Notifications() {
     if (!n.read_at) markRead.mutate([n.notification_id]);
     if (n.type === 'new_message' && n.conversation_id) {
       router.push(`/conversations/${n.conversation_id}`);
+    } else if (n.type === 'professor_in' && n.actor) {
+      router.push(`/professors/${n.actor.user_id}`);
     } else if (n.type === 'slot_freed' && n.appointment_id) {
       // Opens the "Move earlier" sheet for that appointment.
       router.navigate({ pathname: '/appointments', params: { move: String(n.appointment_id) } });

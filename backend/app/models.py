@@ -259,6 +259,15 @@ class Pin(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime)
 
 
+class Watch(Base):
+    """ "Tell me when they're in": answered by a professor_in notification, or ends after 7 days."""
+
+    __tablename__ = "watches"
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.student_id"), primary_key=True)
+    professor_id: Mapped[int] = mapped_column(ForeignKey("professors.professor_id"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
 class Conversation(Base):
     __tablename__ = "conversations"
     conversation_id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -289,6 +298,7 @@ class Notification(Base):
     type: Mapped[str] = mapped_column(String(25))
     appointment_id: Mapped[int | None] = mapped_column(ForeignKey("appointments.appointment_id"))
     conversation_id: Mapped[int | None] = mapped_column(ForeignKey("conversations.conversation_id"))
+    professor_id: Mapped[int | None] = mapped_column(ForeignKey("professors.professor_id"))
     created_at: Mapped[datetime] = mapped_column(DateTime)
     read_at: Mapped[datetime | None] = mapped_column(DateTime)
 

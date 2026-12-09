@@ -306,6 +306,8 @@ class ProfessorDetailOut(ProfessorSummaryOut):
     booking_days: list[date]
     # Set while the professor's closed hours are on: students can write again at this time.
     messages_closed_until: UtcDatetime | None
+    # Students only: set while "tell me when they're in" waits, to when the watch ends.
+    watching_until: UtcDatetime | None = None
 
 
 class SlotOut(BaseModel):
@@ -681,12 +683,14 @@ class NotificationOut(BaseModel):
         "proposal_accepted",
         "proposal_declined",
         "new_message",
+        "professor_in",
     ]
     created_at: UtcDatetime
     read_at: UtcDatetime | None
     appointment_id: int | None
     conversation_id: int | None
-    # The other person (who booked, approved, cancelled or wrote) and, for appointments, when.
+    # The other person (who booked, approved, cancelled or wrote, or the professor who is in)
+    # and, for appointments, when.
     actor: ParticipantOut | None
     starts_at: UtcDatetime | None
 

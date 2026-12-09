@@ -72,6 +72,8 @@ const SettingsContext = createContext<SettingsValue>({
 
 /** Whether a notification of this type is shown under the current preferences. */
 export function wantsNotification(prefs: NotificationPrefs, type: NotificationType): boolean {
+  // "Tell me when they're in" was asked for one professor, so it always shows.
+  if (type === 'professor_in') return true;
   return type === 'new_message' ? prefs.messages : prefs.appointments;
 }
 

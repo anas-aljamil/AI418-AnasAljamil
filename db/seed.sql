@@ -224,6 +224,17 @@ INSERT INTO pins (student_id, professor_id, created_at) VALUES
     (11, 5, '2026-09-05 14:21:00'),
     (14, 5, '2026-09-07 09:00:00');
 
+-- watches (6): "tell me when they're in", all made in the 7 days before the demo moment. Lama's
+-- watch of Huda (in office then) is answered on Lama's next visit; Maha's and Saad's of Noura
+-- wait for Tuesday 10:00.
+INSERT INTO watches (student_id, professor_id, created_at) VALUES
+    (9,  1, '2026-10-04 08:10:00'),
+    (9,  4, '2026-10-03 12:00:00'),
+    (10, 3, '2026-10-05 05:30:00'),
+    (11, 8, '2026-10-02 09:15:00'),
+    (12, 1, '2026-10-01 10:00:00'),
+    (14, 5, '2026-09-29 13:45:00');
+
 -- conversations (5): no student message was sent during closed hours.
 INSERT INTO conversations (conversation_id, student_id, professor_id, created_at) VALUES
     (1, 9,  1, '2026-09-30 17:00:00'),
@@ -251,18 +262,19 @@ UPDATE messages SET body = 'No problem, Sarah. Book another time when you are re
                     edited_at = '2026-09-29 17:02:00' WHERE message_id = 9;
 UPDATE messages SET body = NULL, deleted_at = '2026-09-29 17:30:00' WHERE message_id = 8;
 
--- notifications (10): each goes to someone in the linked appointment or conversation.
-INSERT INTO notifications (notification_id, user_id, type, appointment_id, conversation_id, created_at, read_at) VALUES
-    (1,  1,  'appointment_requested', 7,    NULL, '2026-10-01 13:05:00', NULL),
-    (2,  9,  'appointment_approved',  6,    NULL, '2026-09-30 16:20:00', '2026-09-30 16:45:00'),
-    (3,  11, 'appointment_declined',  4,    NULL, '2026-09-29 06:00:00', '2026-09-29 07:10:00'),
-    (4,  5,  'appointment_cancelled', 5,    NULL, '2026-09-29 16:00:00', '2026-09-29 17:00:00'),
-    (5,  3,  'appointment_requested', 8,    NULL, '2026-10-01 09:40:00', NULL),
-    (6,  15, 'appointment_approved',  9,    NULL, '2026-09-30 14:00:00', NULL),
-    (7,  4,  'appointment_requested', 10,   NULL, '2026-10-01 19:15:00', NULL),
-    (8,  12, 'new_message',           NULL, 3,    '2026-10-01 06:35:00', '2026-10-01 09:30:00'),
-    (9,  14, 'new_message',           NULL, 4,    '2026-09-29 17:01:00', NULL),
-    (10, 7,  'new_message',           NULL, 5,    '2026-10-01 18:00:00', NULL);
+-- notifications (10): each goes to someone in the linked appointment or conversation, or, for
+-- professor_in, to the student whose watch it answered (2: Saad, Khalid was in on Monday 09:00).
+INSERT INTO notifications (notification_id, user_id, type, appointment_id, conversation_id, professor_id, created_at, read_at) VALUES
+    (1,  1,  'appointment_requested', 7,    NULL, NULL, '2026-10-01 13:05:00', NULL),
+    (2,  9,  'professor_in',          NULL, NULL, 2,    '2026-09-28 06:00:00', '2026-09-28 06:20:00'),
+    (3,  11, 'appointment_declined',  4,    NULL, NULL, '2026-09-29 06:00:00', '2026-09-29 07:10:00'),
+    (4,  5,  'appointment_cancelled', 5,    NULL, NULL, '2026-09-29 16:00:00', '2026-09-29 17:00:00'),
+    (5,  3,  'appointment_requested', 8,    NULL, NULL, '2026-10-01 09:40:00', NULL),
+    (6,  15, 'appointment_approved',  9,    NULL, NULL, '2026-09-30 14:00:00', NULL),
+    (7,  4,  'appointment_requested', 10,   NULL, NULL, '2026-10-01 19:15:00', NULL),
+    (8,  12, 'new_message',           NULL, 3,    NULL, '2026-10-01 06:35:00', '2026-10-01 09:30:00'),
+    (9,  14, 'new_message',           NULL, 4,    NULL, '2026-09-29 17:01:00', NULL),
+    (10, 7,  'new_message',           NULL, 5,    NULL, '2026-10-01 18:00:00', NULL);
 
 -- contact_messages (6): 3 from signed-in users, 3 handled.
 INSERT INTO contact_messages (contact_id, user_id, sender_name, sender_email, topic, body, created_at, handled_at) VALUES
