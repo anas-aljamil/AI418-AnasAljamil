@@ -8,6 +8,11 @@ Usage (on this computer; settings in .env.alwaysdata, see .env.alwaysdata.exampl
     py scripts/alwaysdata.py deploy --build   # also rebuild the browser version when nothing changed
     py scripts/alwaysdata.py password EMAIL   # an account's private password (typed hidden, on the server)
     py scripts/alwaysdata.py schema           # print the MariaDB schema the database step loads
+    py scripts/alwaysdata.py backup           # save the server database to backups/ on this computer
+    py scripts/alwaysdata.py restore FILE     # put a saved backup back (asks first; backs up first)
+    py scripts/alwaysdata.py demo-reset       # put the demo accounts back now (the nightly task)
+
+`database` and `restore` both save a backup before they replace anything.
 
 The server runs MariaDB, not MySQL 8.0, so `database` loads a copy of db/schema.sql with the
 few MySQL-only parts rewritten (mariadb_schema below); db/schema.sql itself, the graded file,
@@ -27,9 +32,11 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import gzip
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 
 from reset_db import CREATE_BLOCK, weeks_to_current
@@ -40,6 +47,8 @@ SETTINGS_FILE = ROOT / ".env.alwaysdata"
 # A key of its own, so the person's usual SSH key is never touched.
 KEY = Path.home() / ".ssh" / "mawjood_alwaysdata"
 BUILD = APP / "dist-alwaysdata"
+# Backups of the server database (git-ignored: they hold real users' data).
+BACKUPS = ROOT / "backups"
 # Everything the browser build is made from (as in scripts/public_link.py).
 APP_SOURCES = [APP / "src", APP / "public", APP / "assets", APP / "app.json", APP / "package.json"]
 REMOTE_DIR = "mawjood"
@@ -131,6 +140,14 @@ def remote(settings: dict[str, str], script: str, stdin: bytes | None = None, tt
     result = subprocess.run([*ssh_command(settings, tty=tty), script], input=stdin)
     if result.returncode != 0:
         sys.exit(f"The server step failed (exit code {result.returncode}); see the lines above.")
+
+
+def remote_output(settings: dict[str, str], script: str) -> bytes:
+    """Run a shell script on the server and return what it writes; stop here if it fails."""
+    result = subprocess.run([*ssh_command(settings), script], stdout=subprocess.PIPE)
+    if result.returncode != 0:
+        sys.exit(f"The server step failed (exit code {result.returncode}); see the lines above.")
+    return result.stdout
 
 
 def tar_bytes(files: dict[str, bytes | Path]) -> bytes:
@@ -302,15 +319,62 @@ def cmd_key(settings: dict[str, str]) -> None:
     say("Done: deploy no longer asks for a password.")
 
 
-def cmd_database(settings: dict[str, str], yes: bool) -> None:
-    account, name = settings["ALWAYSDATA_ACCOUNT"], settings["DB_NAME"]
+def confirm(settings: dict[str, str], what: str) -> None:
+    """Ask the owner to type the account name before the server database is replaced."""
+    account = settings["ALWAYSDATA_ACCOUNT"]
+    answer = input(f"{what} Type the account name ({account}) to go on: ")
+    if answer.strip() != account:
+        sys.exit("Nothing changed.")
+
+
+def cmd_backup(settings: dict[str, str]) -> Path:
+    """Dump the server database (tables, rows, triggers) into backups/ as a .sql.gz file."""
+    name = settings["DB_NAME"]
+    say(f"Saving the server database {name}...")
+    dump = remote_output(
+        settings,
+        # pipefail: a failed dump is an error, not an empty file. The login file is the one
+        # `database` left on the server (chmod 600), so no password is on a command line.
+        f"set -o pipefail; cd {REMOTE_DIR}; mysqldump --defaults-extra-file=.db.cnf "
+        f"--single-transaction --triggers --no-tablespaces {shlex.quote(name)} | gzip -c",
+    )
+    # mysqldump writes this line last; without it the dump stopped half way.
+    if b"-- Dump completed" not in gzip.decompress(dump)[-200:]:
+        sys.exit("The backup is incomplete; nothing was saved.")
+    BACKUPS.mkdir(exist_ok=True)
+    path = BACKUPS / f"{name}-{datetime.now():%Y-%m-%d-%H%M%S}.sql.gz"
+    path.write_bytes(dump)
+    say(f"Backup saved: {path.relative_to(ROOT)} ({len(dump) // 1024} KB).")
+    return path
+
+
+def cmd_restore(settings: dict[str, str], file: Path, yes: bool) -> None:
+    if not file.is_file():
+        sys.exit(f"{file} not found.")
+    gzip.decompress(file.read_bytes())  # stops here if the file is not a gzip backup
     if not yes:
-        answer = input(
-            f"This deletes every row in the server database {name} and loads the seed. "
-            f"Type the account name ({account}) to go on: "
-        )
-        if answer.strip() != account:
-            sys.exit("Nothing changed.")
+        confirm(settings, f"This replaces the server database {settings['DB_NAME']} with {file.name}.")
+    cmd_backup(settings)
+    say(f"Restoring {file.name}...")
+    remote(
+        settings,
+        f"set -o pipefail; cd {REMOTE_DIR}; gunzip -c | "
+        f"mysql --defaults-extra-file=.db.cnf {shlex.quote(settings['DB_NAME'])}",
+        stdin=file.read_bytes(),
+    )
+    say("Restored.")
+
+
+def cmd_demo_reset(settings: dict[str, str]) -> None:
+    remote(settings, f"cd {REMOTE_DIR}/backend && .venv/bin/python -m app.demo_reset")
+
+
+def cmd_database(settings: dict[str, str], yes: bool) -> None:
+    name = settings["DB_NAME"]
+    if not yes:
+        confirm(settings, f"This deletes every row in the server database {name} and loads the seed.")
+    if remote_output(settings, f"test -f {REMOTE_DIR}/.db.cnf && echo yes || true").strip():
+        cmd_backup(settings)  # not on the very first load: there is nothing to save yet
     say(f"Loading schema and seed into {name} (MariaDB, rewritten from db/schema.sql)...")
     files = {f"{REMOTE_DIR}/.db.cnf": client_config(settings), f"{REMOTE_DIR}/load.sql": load_sql().encode()}
     db = shlex.quote(name)
@@ -340,6 +404,8 @@ def cmd_deploy(settings: dict[str, str], force_build: bool) -> None:
         f"{REMOTE_DIR}/backend/pyproject.toml": BACKEND / "pyproject.toml",
         f"{REMOTE_DIR}/backend/app": BACKEND / "app",
         f"{REMOTE_DIR}/scripts/set_password.py": ROOT / "scripts" / "set_password.py",
+        # The nightly demo reset (backend/app/demo_reset.py) reads the seed from here.
+        f"{REMOTE_DIR}/db/seed.sql": DB / "seed.sql",
         f"{REMOTE_DIR}/app/dist": BUILD,
     }
     say(f"Uploading to {target(settings)} and installing...")
@@ -395,6 +461,11 @@ def main() -> int:
     password = commands.add_parser("password", help="set an account's password on the server")
     password.add_argument("email")
     commands.add_parser("schema", help="print the MariaDB schema")
+    commands.add_parser("backup", help="save the server database to backups/")
+    restore = commands.add_parser("restore", help="put a backup back (backs up first)")
+    restore.add_argument("file", type=Path)
+    restore.add_argument("--yes", action="store_true", help="do not ask first")
+    commands.add_parser("demo-reset", help="put the demo accounts back now")
     args = parser.parse_args()
 
     if args.command == "schema":
@@ -408,6 +479,12 @@ def main() -> int:
         cmd_database(settings, args.yes)
     elif args.command == "deploy":
         cmd_deploy(settings, args.build)
+    elif args.command == "backup":
+        cmd_backup(settings)
+    elif args.command == "restore":
+        cmd_restore(settings, args.file, args.yes)
+    elif args.command == "demo-reset":
+        cmd_demo_reset(settings)
     else:
         cmd_password(settings, args.email)
     return 0

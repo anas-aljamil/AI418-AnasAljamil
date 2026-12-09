@@ -1,0 +1,78 @@
+# Every pull request and every push to main runs the project's own checks (CLAUDE.md Section 12):
+# the app's typecheck, lint, format and Jest tests; the backend's ruff and pytest against a real
+# MySQL 8.0; the SQL deliverables (check_db.py, check_sql.py) and the palette check.
+# Playwright and the real-phone checks still run by hand (docs/plan.md).
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App (typecheck, lint, format, Jest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format
+      - run: npx jest --ci
+
+  backend:
+    name: Backend and database (ruff, pytest, SQL checks)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-root-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pci-only-root-password"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    env:
+      # A throwaway server that lives for this job only; nothing here is a real secret.
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+      DB_USER: root
+      DB_PASSWORD: ci-only-root-password
+      DB_NAME: mawjood
+      JWT_SECRET: ci-only-jwt-secret-that-is-long-enough-for-hs256
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Install the backend
+        working-directory: backend
+        run: pip install -e ".[dev]"
+      - name: Ruff
+        working-directory: backend
+        run: ruff check . && ruff format --check .
+      - name: Pytest (builds and drops mawjood_test)
+        working-directory: backend
+        run: pytest
+      - name: Database checks (constraints, seed rules, charset, ER sync)
+        run: python scripts/check_db.py
+      - name: SQL deliverables (db/queries.sql, views, trigger demo)
+        run: python scripts/check_sql.py
+      - name: Palette (WCAG contrast, colour-blind separation)
+        run: python scripts/check_palette.py

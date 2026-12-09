@@ -43,3 +43,7 @@ ignore = ["B008"]  # FastAPI's Depends() in argument defaults is the framework i
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101", "S105", "S106"]  # asserts and demo passwords are expected in tests
+# The demo reset and its test name tables and columns from the code and information_schema;
+# every value is still a bound parameter.
+"app/demo_reset.py" = ["S608"]
+"tests/test_demo_reset.py" = ["S608"]
