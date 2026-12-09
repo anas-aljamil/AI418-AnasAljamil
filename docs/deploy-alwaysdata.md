@@ -113,6 +113,43 @@ py scripts/alwaysdata.py password admin@university.example
 You type the new password on the server, hidden. Seed students and professors keep the demo
 password, so anyone can try Mawjood with the Demo buttons.
 
+## 7. Put the demo back every night (once)
+
+Anyone with the link can press **Demo student** or **Demo professor** and book, cancel, pin,
+write or change a status. A nightly task puts the demo accounts back to the seed, moved to the
+current week, and keeps everything that involves a real user (`backend/app/demo_reset.py`
+says exactly what; owner decision 2026-12-09).
+
+In the panel, **Advanced > Scheduled tasks > Add a scheduled task**:
+- **Type**: Execute the command(s).
+- **Command**: `cd /home/<account>/mawjood/backend && .venv/bin/python -m app.demo_reset`
+- **Frequency**: every day, at night, for example 03:00 in Riyadh. Check which time zone the
+  form uses: 03:00 in Riyadh is 01:00 in Paris in winter and 00:00 UTC.
+- Save. The task's output, one line with what it restored, is in the task's log.
+
+To run it at once from this computer: `py scripts/alwaysdata.py demo-reset`. A seed appointment
+whose time a real student has booked meanwhile is left out (`appointments_skipped` in that
+line).
+
+## Backups
+
+alwaysdata keeps 3 days of backups of the account. For your own copies on this computer:
+
+```
+py scripts/alwaysdata.py backup
+py scripts/alwaysdata.py restore backups/mawjood_app-2026-12-09-163047.sql.gz
+```
+
+`backup` writes `backups/<database>-<date>-<time>.sql.gz` (git-ignored: it holds real users'
+data and password hashes; keep it private). It checks that the dump finished, so a broken
+connection never leaves a half backup. `restore` asks you to type the account name, saves a
+fresh backup first, then replaces the server database with the file. `database` (step 4) also
+saves a backup first, except on the very first load.
+
+Checked on 2026-12-09 on the live account: a backup (10 KB), the demo reset (all seed rows
+back, nothing skipped), a restore of the backup taken before the reset (the test booking it held
+came back, with all 6 triggers), and the reset again.
+
 ## Every day
 
 Nothing. The site, the API and the database run on alwaysdata's servers. Free plans have no
