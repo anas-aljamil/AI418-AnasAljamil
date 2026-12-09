@@ -5,7 +5,8 @@
  * - which in-app notifications to show (appointments, messages). Kept on the device rather
  *   than in the database: it only filters what this phone shows (no push, CLAUDE.md Section 3);
  * - the two M3 AI layers: voice commands (and whether answers are read aloud) and the smart
- *   "next step" tip on a professor's profile. Both are on by default and can be turned off.
+ *   "next step" tip on a professor's profile. Both are on by default and can be turned off;
+ * - sounds (2026-12-09): the pin's sound in the browser (lib/sound.ts), on by default.
  */
 import {
   createContext,
@@ -49,6 +50,8 @@ interface SettingsValue {
   setNotifications: (prefs: NotificationPrefs) => void;
   assist: AssistPrefs;
   setAssist: (prefs: AssistPrefs) => void;
+  sounds: boolean;
+  setSounds: (on: boolean) => void;
 }
 
 export const DEFAULT_ASSIST: AssistPrefs = { voice: true, readAloud: true, tips: true };
@@ -63,6 +66,8 @@ const SettingsContext = createContext<SettingsValue>({
   setNotifications: () => undefined,
   assist: DEFAULT_ASSIST,
   setAssist: () => undefined,
+  sounds: true,
+  setSounds: () => undefined,
 });
 
 /** Whether a notification of this type is shown under the current preferences. */
@@ -74,6 +79,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [textSize, setTextSizeState] = useState<TextSize>('medium');
   const [notifications, setNotificationsState] = useState<NotificationPrefs>(DEFAULT_PREFS);
   const [assist, setAssistState] = useState<AssistPrefs>(DEFAULT_ASSIST);
+  const [sounds, setSoundsState] = useState(true);
 
   useEffect(() => {
     readPreference(preferenceKeys.textSize).then((stored) => {
@@ -94,6 +100,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         // Unreadable: keep the defaults.
       }
     });
+    readPreference(preferenceKeys.sounds).then((stored) => {
+      if (stored === 'off') setSoundsState(false);
+    });
   }, []);
 
   const setTextSize = useCallback((size: TextSize) => {
@@ -109,6 +118,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     writePreference(preferenceKeys.assist, JSON.stringify(prefs));
   }, []);
 
+  const setSounds = useCallback((on: boolean) => {
+    setSoundsState(on);
+    writePreference(preferenceKeys.sounds, on ? 'on' : 'off');
+  }, []);
+
   const value = useMemo(
     () => ({
       textSize,
@@ -118,8 +132,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setNotifications,
       assist,
       setAssist,
+      sounds,
+      setSounds,
     }),
-    [textSize, setTextSize, notifications, setNotifications, assist, setAssist],
+    [textSize, setTextSize, notifications, setNotifications, assist, setAssist, sounds, setSounds],
   );
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

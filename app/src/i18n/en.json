@@ -66,7 +66,10 @@
     "assist_helper": "Voice uses your browser's own speech recognition. Tips use the status, the timetable and whether you usually book or message first, which is kept only on this device.",
     "assist_helper_no_voice": "Voice commands need Chrome, Edge or Safari. Tips use the status, the timetable and whether you usually book or message first, which is kept only on this device.",
     "forget_habits": "Forget whether I book or message first",
-    "habits_forgotten": "Done. Tips no longer use your past choices."
+    "habits_forgotten": "Done. Tips no longer use your past choices.",
+    "sounds": "Sounds",
+    "sounds_pin": "Pin sound",
+    "sounds_helper": "A short sound when you pin or unpin a professor, in the browser."
   },
   "common": {
     "close": "Close",
@@ -215,7 +218,18 @@
     "demo_body": "Open Mawjood with a demo account. The data is fictional.",
     "demo_student": "Demo student",
     "demo_professor": "Demo professor",
-    "forgot": "Forgot password?"
+    "forgot": "Forgot password?",
+    "hero_title": "Is your professor in?",
+    "hero_body": "Mawjood shows whether a professor is in their office right now, so you walk over only when the door is open.",
+    "scene": "A corridor of four office doors. One is open and lit: that professor is in.",
+    "about_title": "What Mawjood does for you",
+    "about_see_title": "See who is in",
+    "about_see_body": "A professor's door is lit while they are in their office, with when that ends.",
+    "about_book_title": "Book a time",
+    "about_book_body": "Pick a free time in their booking hours, without emailing back and forth.",
+    "about_message_title": "Send a message",
+    "about_message_body": "Ask a quick question and read the answer here.",
+    "about_professors": "Professors: set your status in one tap, or let your timetable set it for you."
   },
   "signup": {
     "link": "New to Mawjood? Create an account",

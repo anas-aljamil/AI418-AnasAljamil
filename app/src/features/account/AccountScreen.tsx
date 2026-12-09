@@ -38,8 +38,16 @@ export function AccountScreen() {
   const column = useColumn();
   const { signOut } = useAuth();
   const user = useUser();
-  const { textSize, setTextSize, notifications, setNotifications, assist, setAssist } =
-    useSettings();
+  const {
+    textSize,
+    setTextSize,
+    notifications,
+    setNotifications,
+    assist,
+    setAssist,
+    sounds,
+    setSounds,
+  } = useSettings();
   const toast = useToast();
   const canListen = useSpeechSupported();
   const language: Language = i18n.language === 'ar' ? 'ar' : 'en';
@@ -208,6 +216,25 @@ export function AccountScreen() {
           </View>
           <Text variant="caption" color="muted">
             {t('settings.notifications_helper')}
+          </Text>
+        </View>
+      ) : null}
+
+      {/* The pin's sound (2026-12-09), students only: they are the ones who pin. */}
+      {user.student ? (
+        <View style={styles.section}>
+          <Text variant="label" role="heading">
+            {t('settings.sounds')}
+          </Text>
+          <View style={styles.chips}>
+            <Chip
+              label={t('settings.sounds_pin')}
+              selected={sounds}
+              onPress={() => setSounds(!sounds)}
+            />
+          </View>
+          <Text variant="caption" color="muted">
+            {t('settings.sounds_helper')}
           </Text>
         </View>
       ) : null}

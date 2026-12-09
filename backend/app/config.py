@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     db_user: str = "root"
     db_password: str = ""
     db_name: str = "mawjood"
+    # Connection collation. MySQL 8.0 everywhere except the alwaysdata server, which runs
+    # MariaDB and sets utf8mb4_uca1400_ai_ci (scripts/alwaysdata.py, docs/deploy-alwaysdata.md).
+    db_collation: str = "utf8mb4_0900_ai_ci"
 
     # Signing key for access and refresh tokens; must be long and random.
     jwt_secret: str = Field(min_length=32)

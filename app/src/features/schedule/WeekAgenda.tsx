@@ -1,8 +1,9 @@
 /**
  * The week of a schedule view (owner request 2026-11-11: "more than plain text"), shared by
  * the timetable, booking times and closed message hours.
- * - Phones and tablets: an optional week strip at the top (each day's ranges as coloured bars,
- *   decorative: the list says the same), then one section per day with its count and total
+ * - Phones and tablets: an optional small week calendar at the top (2026-12-09, owner request
+ *   "like a calendar": each day's date, the hours down the side, the ranges as coloured blocks
+ *   and a line at the current time; decorative, the list says the same), then one section per day with its count and total
  *   time, "Today" on the current day, and a row per range: start and end, a coloured rail,
  *   the icon, name, label and length, and a chevron (the row opens the editor). The time
  *   between two ranges is marked; consecutive empty days share one line.
@@ -22,7 +23,7 @@ import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import { Pill } from '@/components/Surfaces';
 import { Rail, type RailPattern } from '@/components/Rail';
 import { Text } from '@/components/Text';
-import { dateText, shortDateText, todayKey } from '@/lib/dates';
+import { addDays, dateText, shortDateText, todayKey } from '@/lib/dates';
 import { insetStart } from '@/lib/direction';
 import { clockText, daysText, durationText, hourText, timeOfDay } from '@/lib/format';
 import { useNow } from '@/lib/hooks';
@@ -57,7 +58,9 @@ interface WeekAgendaProps {
 
 const HOUR_HEIGHT = space.xxl;
 const AXIS_WIDTH = space.xxxl;
-const STRIP_HEIGHT = space.xxxl;
+/** The phone week calendar: an hour's height and the width of the hour labels. */
+const MINI_HOUR = space.lg;
+const MINI_AXIS = space.xxl;
 const MIN_BLOCK = space.lg;
 
 /** A weekly row's last date and coming skipped dates, after its own note. */
@@ -117,7 +120,14 @@ export function WeekAgenda({ days, items, overnight = false, overview = false }:
   return (
     <View style={styles.list}>
       {overview && weekly.length > 0 ? (
-        <WeekStrip days={days} parts={parts} today={today} window={window} />
+        <WeekStrip
+          days={days}
+          parts={parts}
+          today={today}
+          window={window}
+          todayDate={todayDate}
+          nowMinute={weekMinute(now) % DAY}
+        />
       ) : null}
       <DayList days={days} items={weekly} overnight={overnight} today={today} />
       {datedList}
@@ -307,51 +317,123 @@ function AgendaRow({ item, start, length }: { item: AgendaItem; start: number; l
   );
 }
 
-/** Each day's ranges as bars on a short track, for a glance at the week (decorative). */
+/**
+ * Phones and tablets: the week as a small calendar (decorative: the list below says the same).
+ * A head row with each day and its date, today's date on a filled circle; below, the hours down
+ * the start side, a faint line every hour, each range a coloured block of its length, and a
+ * line across today's column at the current time.
+ */
 function WeekStrip({
   days,
   parts,
   today,
   window,
+  todayDate,
+  nowMinute,
 }: {
   days: number[];
   parts: Part[];
   today: number;
   window: Window;
+  todayDate: string;
+  nowMinute: number;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.language === 'ar' ? 'ar' : 'en';
   const { colors } = useTheme();
-  const total = window.last - window.first;
+  const hours: number[] = [];
+  for (let at = window.first; at < window.last; at += 60) hours.push(at);
+  const height = hours.length * MINI_HOUR;
+  const y = (minute: number) => ((minute - window.first) / 60) * MINI_HOUR;
+  // Label every hour while they fit, else every second one.
+  const labelEvery = hours.length > 8 ? 2 : 1;
+  const nowShown = nowMinute >= window.first && nowMinute <= window.last;
+
   return (
-    <View aria-hidden importantForAccessibility="no-hide-descendants" style={styles.strip}>
-      {days.map((day) => (
-        <View key={day} style={styles.stripDay}>
-          <Text
-            variant="caption"
-            weight={day === today ? 'semibold' : 'regular'}
-            color={day === today ? 'primary' : 'muted'}
+    <View
+      aria-hidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.mini, { borderColor: colors.line, backgroundColor: colors.surface }]}
+    >
+      <View style={styles.miniHead}>
+        <View style={{ width: MINI_AXIS }} />
+        {days.map((day) => {
+          const isToday = day === today;
+          const date = addDays(todayDate, day - today);
+          return (
+            <View key={day} style={styles.miniHeadDay}>
+              <Text
+                variant="caption"
+                weight={isToday ? 'semibold' : 'regular'}
+                color={isToday ? 'primary' : 'muted'}
+                numberOfLines={1}
+              >
+                {t(`weekday_short.${day}`)}
+              </Text>
+              <View style={[styles.dateDot, isToday && { backgroundColor: colors.primary }]}>
+                <Text
+                  variant="label"
+                  weight="semibold"
+                  style={{ color: isToday ? colors.onPrimary : colors.text }}
+                >
+                  {Number(date.slice(8, 10))}
+                </Text>
+              </View>
+            </View>
+          );
+        })}
+      </View>
+      <View style={[styles.gridBody, { height }]}>
+        <View style={{ width: MINI_AXIS }}>
+          {hours.map((at, i) =>
+            i % labelEvery === 0 ? (
+              <Text
+                key={at}
+                variant="caption"
+                color="muted"
+                numberOfLines={1}
+                style={[styles.hourLabel, insetStart(space.xxs, language), { top: y(at) }]}
+              >
+                {hourText(Math.floor(at / 60) % 24, t)}
+              </Text>
+            ) : null,
+          )}
+        </View>
+        {days.map((day) => (
+          <View
+            key={day}
+            style={[
+              styles.gridDay,
+              { borderColor: colors.line },
+              day === today && { backgroundColor: colors.tint },
+            ]}
           >
-            {t(`weekday_short.${day}`)}
-          </Text>
-          <View style={[styles.track, { backgroundColor: colors.line }]}>
+            {hours.map((at) => (
+              <View key={at} style={[styles.hourLine, { top: y(at), borderColor: colors.line }]} />
+            ))}
             {parts
               .filter((part) => part.day === day)
               .map((part) => (
                 <View
                   key={`${part.item.key}-${part.from}`}
                   style={[
-                    styles.bar,
+                    styles.miniBlock,
                     {
                       backgroundColor: part.item.color,
-                      top: ((part.from - window.first) / total) * STRIP_HEIGHT,
-                      height: Math.max(2, ((part.to - part.from) / total) * STRIP_HEIGHT),
+                      top: y(part.from) + 1,
+                      height: Math.max(3, y(part.to) - y(part.from) - 2),
                     },
                   ]}
                 />
               ))}
+            {day === today && nowShown ? (
+              <View
+                style={[styles.nowLine, { top: y(nowMinute), backgroundColor: colors.danger }]}
+              />
+            ) : null}
           </View>
-        </View>
-      ))}
+        ))}
+      </View>
     </View>
   );
 }
@@ -484,11 +566,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.sm,
     alignItems: 'center',
   },
-  strip: { flexDirection: 'row', gap: space.xs },
-  stripDay: { flex: 1, alignItems: 'center', gap: space.xxs },
-  track: { width: '100%', height: STRIP_HEIGHT, borderRadius: radii.input, overflow: 'hidden' },
+  mini: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radii.card,
+    overflow: 'hidden',
+    paddingBottom: space.sm,
+  },
+  miniHead: { flexDirection: 'row', paddingVertical: space.xs },
+  miniHeadDay: { flex: 1, alignItems: 'center', gap: space.xxs },
+  dateDot: {
+    minWidth: space.xl,
+    height: space.xl,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.xxs,
+  },
   // Symmetric insets, so physical sides are right in both directions (the web ignores start/end).
-  bar: { position: 'absolute', left: 0, right: 0 },
+  miniBlock: { position: 'absolute', left: 3, right: 3, borderRadius: radii.input / 2 },
+  nowLine: { position: 'absolute', left: 0, right: 0, height: 2 },
   grid: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radii.card, overflow: 'hidden' },
   gridHead: { flexDirection: 'row', paddingVertical: space.xs },
   gridHeadDay: { flex: 1, alignItems: 'center', gap: space.xxs },

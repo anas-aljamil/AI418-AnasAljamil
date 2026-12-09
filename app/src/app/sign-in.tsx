@@ -1,6 +1,10 @@
 /**
  * Sign in with a university email (DESIGN.md 7.1), inside the band frame shared with sign-up
  * (features/auth/AuthFrame.tsx). The role comes from the account.
+ * The first screen a newcomer sees, so it also says what Mawjood is (2026-12-09, owner request):
+ * the band asks the question the app answers over a corridor of doors that wakes up once
+ * (features/auth/SignInCorridor.tsx), and the rows under the form say what it does
+ * (features/auth/AboutMawjood.tsx).
  * Return on the email field moves to the password; return on the password signs in.
  * Errors say what happened and how to fix it, and are announced to screen readers.
  * New users go to Create an account (sign-up.tsx).
@@ -11,7 +15,7 @@
  * sign-up, and a refused sign-in also reminds students that their email is their number.
  */
 import { useRef, useState } from 'react';
-import { StyleSheet, View, type TextInputInstance } from 'react-native';
+import { StyleSheet, useWindowDimensions, View, type TextInputInstance } from 'react-native';
 import { Redirect, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import Languages from 'lucide-react-native/icons/languages';
@@ -21,14 +25,21 @@ import { useAuth } from '@/auth/AuthProvider';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
+import { AboutMawjood } from '@/features/auth/AboutMawjood';
 import { AuthFrame } from '@/features/auth/AuthFrame';
 import { demoAccounts } from '@/features/auth/demo';
+import { SignInCorridor } from '@/features/auth/SignInCorridor';
 import { currentLanguage, switchLanguage } from '@/i18n';
 import { errorKey } from '@/lib/errors';
+import { useLayout } from '@/lib/layout';
 import { safeNext } from '@/lib/nav';
 import { canSignInWith, UNIVERSITY_DOMAIN } from '@/lib/validation';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
+
+// Four doors in a row; each column is the door plus room for its status word.
+const SCENE_DOORS = 4;
+const SCENE_ROOM = space.lg;
 
 export default function SignInScreen() {
   const { t } = useTranslation();
@@ -45,6 +56,12 @@ export default function SignInScreen() {
   // Shown after a refused sign-in: how a student's email is made.
   const [studentHint, setStudentHint] = useState(false);
   const passwordRef = useRef<TextInputInstance>(null);
+  const desktop = useLayout() === 'desktop';
+  const { width } = useWindowDimensions();
+  // As large as fits the band (44 at 320 px, 56 from about 400 px); larger beside the form.
+  const doorSize = desktop
+    ? 88
+    : Math.max(40, Math.min(56, Math.floor((width - 2 * space.md) / SCENE_DOORS) - SCENE_ROOM));
 
   // A visitor who opened a link while signed out goes on to it; otherwise to the role's home.
   const destination = (safeNext(next) ?? '/') as Href;
@@ -91,8 +108,9 @@ export default function SignInScreen() {
 
   return (
     <AuthFrame
-      title={t('signin.title')}
-      subtitle={t('signin.subtitle')}
+      title={t('signin.hero_title')}
+      subtitle={t('signin.hero_body')}
+      scene={<SignInCorridor doorSize={doorSize} />}
       // The app opens here; the language switch sits in the top corner (owner, 2026-11-10).
       action={
         <Button
@@ -107,6 +125,12 @@ export default function SignInScreen() {
       }
     >
       <View style={styles.form}>
+        <View style={styles.formHead}>
+          <Text variant="title" role="heading">
+            {t('signin.title')}
+          </Text>
+          <Text color="muted">{t('signin.subtitle')}</Text>
+        </View>
         <TextField
           label={t('signin.email')}
           helper={t('signin.email_helper', { domain: UNIVERSITY_DOMAIN })}
@@ -168,7 +192,6 @@ export default function SignInScreen() {
           block
         />
         <Button variant="quiet" label={t('signup.link')} onPress={() => router.push('/sign-up')} />
-        <Button variant="quiet" label={t('help.title')} onPress={() => router.push('/help')} />
         {demo ? (
           // Only in a build made for showing the app (EXPO_PUBLIC_DEMO=1).
           <View style={styles.demo}>
@@ -194,6 +217,8 @@ export default function SignInScreen() {
             </View>
           </View>
         ) : null}
+        <AboutMawjood />
+        <Button variant="quiet" label={t('help.title')} onPress={() => router.push('/help')} />
       </View>
     </AuthFrame>
   );
@@ -201,7 +226,9 @@ export default function SignInScreen() {
 
 const styles = StyleSheet.create({
   form: { gap: space.sm },
-  reveal: { alignItems: 'flex-start' },
+  formHead: { gap: space.xxs, marginBottom: space.xs },
+  // Show password and Forgot password? share one line, and wrap when the text is large.
+  reveal: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   visuallyHidden: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   demo: { gap: space.xs, marginTop: space.md },
   demoButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
