@@ -23,6 +23,7 @@ are all kept.
 from __future__ import annotations
 
 import argparse
+import gzip
 import io
 import os
 import re
@@ -32,10 +33,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
-import gzip
 import time
-import urllib.error
-import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -108,6 +106,8 @@ def server_env(settings: dict[str, str]) -> str:
         "JWT_SECRET": settings["JWT_SECRET"],
         "COOKIE_SECURE": "true",
         "PUBLIC_URL": site_url(settings),
+        # The deploy rewrites this file; the API restarts with the new code (app/core/restart.py).
+        "RESTART_FILE": restart_file(settings),
     }
     for key in ("SMTP_HOST", "SMTP_PORT", "SMTP_STARTTLS", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM"):
         if settings.get(key):
@@ -116,6 +116,11 @@ def server_env(settings: dict[str, str]) -> str:
 
 
 # --- SSH ------------------------------------------------------------------------------------
+
+
+def restart_file(settings: dict[str, str]) -> str:
+    """The deploy token file, in the home folder the web server and SSH machine share."""
+    return f"/home/{settings['ALWAYSDATA_ACCOUNT']}/{REMOTE_DIR}/.deployed"
 
 
 def target(settings: dict[str, str]) -> str:
@@ -135,11 +140,20 @@ def ssh_command(settings: dict[str, str], *, tty: bool = False, key: bool = True
     return [*command, target(settings)]
 
 
-def remote(settings: dict[str, str], script: str, stdin: bytes | None = None, tty: bool = False) -> None:
+def remote(
+    settings: dict[str, str],
+    script: str,
+    stdin: bytes | None = None,
+    tty: bool = False,
+    failure: str = "",
+) -> None:
     """Run a shell script on the server; stop here if it fails."""
     result = subprocess.run([*ssh_command(settings, tty=tty), script], input=stdin)
     if result.returncode != 0:
-        sys.exit(f"The server step failed (exit code {result.returncode}); see the lines above.")
+        sys.exit(
+            failure
+            or f"The server step failed (exit code {result.returncode}); see the lines above."
+        )
 
 
 def remote_output(settings: dict[str, str], script: str) -> bytes:
@@ -408,6 +422,9 @@ def cmd_deploy(settings: dict[str, str], force_build: bool) -> None:
         f"{REMOTE_DIR}/db/seed.sql": DB / "seed.sql",
         f"{REMOTE_DIR}/app/dist": BUILD,
     }
+    token = secrets.token_hex(8)
+    marker = restart_file(settings)
+    url = site_url(settings)
     say(f"Uploading to {target(settings)} and installing...")
     remote(
         settings,
@@ -417,29 +434,29 @@ def cmd_deploy(settings: dict[str, str], force_build: bool) -> None:
             # alwaysdata: always `python`; PYTHON_VERSION picks the version (its Python docs).
             "if [ ! -x .venv/bin/python ]; then PYTHON_VERSION=3.12 python -m venv .venv; fi; "
             ".venv/bin/python -c 'import sys; assert sys.version_info >= (3, 12), sys.version'; "
-            ".venv/bin/python -m pip install --quiet --disable-pip-version-check -e .; "
-            # The site starts again by itself on the next request, now with the new code.
-            # [u]vicorn: the pattern must not match this shell's own command line.
-            'pkill -u "$(id -u)" -f "[u]vicorn app.main:app" || true'
+            # pip only when the dependencies changed: it is the deploy's big memory peak (the
+            # free plan has 256 MB). The install is editable, so new code needs no pip.
+            "deps=$(sha256sum pyproject.toml | cut -d' ' -f1); "
+            'if [ "$(cat .venv/.deps 2>/dev/null)" != "$deps" ]; then '
+            ".venv/bin/python -m pip install --quiet --disable-pip-version-check --no-cache-dir -e . "
+            '&& echo "$deps" > .venv/.deps; else echo "Dependencies unchanged: no pip install."; fi; '
+            # A new token makes the running API stop; the next request starts the new code,
+            # which reports the token it started with (app/core/restart.py).
+            f"echo {token} > {marker}; "
+            "for i in $(seq 1 40); do "
+            f"curl -s -o /dev/null --max-time 10 {url}/api/v1/health || true; "
+            f'[ "$(cat {marker}-running 2>/dev/null)" = "{token}" ] && exit 0; sleep 4; done; '
+            "exit 3"
         ),
         stdin=tar_bytes(files),
+        failure=(
+            f"{url} did not start the new code within about three minutes. The first time "
+            "after this change, press Restart once under Web > Sites (the running API predates "
+            "the restart file). Otherwise check the command (docs/deploy-alwaysdata.md, step 2) "
+            "and the site's log under Logs > Sites."
+        ),
     )
-    url = site_url(settings)
-    say(f"Waiting for {url} ...")
-    for _ in range(30):
-        try:
-            with urllib.request.urlopen(f"{url}/api/v1/health", timeout=10) as response:  # noqa: S310
-                if response.status == 200:
-                    say(f"Mawjood is live: {url}")
-                    return
-        except (urllib.error.URLError, TimeoutError):
-            pass
-        time.sleep(4)
-    sys.exit(
-        f"{url} did not answer within two minutes. In the panel, Web > Sites: check the "
-        "command (docs/deploy-alwaysdata.md, step 2) and press Restart; the site's log is under "
-        "Logs > Sites."
-    )
+    say(f"Mawjood is live with the new code: {url}")
 
 
 def cmd_password(settings: dict[str, str], email: str) -> None:

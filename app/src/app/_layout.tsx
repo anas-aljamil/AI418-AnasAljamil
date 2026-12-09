@@ -96,24 +96,29 @@ function AppShell() {
   );
 }
 
+const NATIVE_FONTS = {
+  IBMPlexSansArabic_400Regular,
+  IBMPlexSansArabic_500Medium,
+  IBMPlexSansArabic_600SemiBold,
+  IBMPlexSansArabic_700Bold,
+  IBMPlexSans_400Regular,
+  IBMPlexSans_500Medium,
+  IBMPlexSans_600SemiBold,
+  IBMPlexSans_700Bold,
+};
+
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({
-    IBMPlexSansArabic_400Regular,
-    IBMPlexSansArabic_500Medium,
-    IBMPlexSansArabic_600SemiBold,
-    IBMPlexSansArabic_700Bold,
-    IBMPlexSans_400Regular,
-    IBMPlexSans_500Medium,
-    IBMPlexSans_600SemiBold,
-    IBMPlexSans_700Bold,
-  });
+  // Phones load the fonts from the bundle (on the device, so at once). The browser build does
+  // not use expo-font: +html.tsx declares the faces as WOFF2 subsets in public/fonts.
+  const [fontsLoaded, fontError] = useFonts(Platform.OS === 'web' ? {} : NATIVE_FONTS);
+  const fontsReady = Platform.OS === 'web' || fontsLoaded || !!fontError;
   const [languageReady, setLanguageReady] = useState(false);
 
   useEffect(() => {
     initI18n().finally(() => setLanguageReady(true));
   }, []);
 
-  if (!(fontsLoaded || fontError) || !languageReady) return null;
+  if (!fontsReady || !languageReady) return null;
 
   return (
     <SafeAreaProvider>

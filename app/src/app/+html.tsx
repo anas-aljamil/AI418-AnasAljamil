@@ -13,6 +13,33 @@ import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html
 
 import { palettes } from '@/theme/tokens';
 
+/**
+ * The fonts of the browser build (2026-12-09, Lighthouse on the live site). The eight faces of
+ * IBM Plex Sans and IBM Plex Sans Arabic as WOFF2 subsets in public/fonts (368 KB for all
+ * eight, instead of about 800 KB of TTF): Plex Sans keeps Latin, Latin Extended-A,
+ * punctuation and arrows; Plex Sans Arabic keeps Arabic with its presentation forms, basic
+ * Latin, punctuation and arrows. Made from the @expo-google-fonts TTFs with fontTools:
+ * pyftsubset FILE.ttf --unicodes=... --layout-features='*' --flavor=woff2 (all layout
+ * features, so Arabic shaping is kept). Declared here rather than through expo-font, which
+ * would preload all eight at high priority beside the scripts: with plain @font-face rules
+ * the browser fetches only the faces a page draws. font-display swap shows the text at once.
+ * The family names are the ones theme/tokens.ts uses on every platform.
+ */
+const FACES = [
+  'IBMPlexSansArabic_400Regular',
+  'IBMPlexSansArabic_500Medium',
+  'IBMPlexSansArabic_600SemiBold',
+  'IBMPlexSansArabic_700Bold',
+  'IBMPlexSans_400Regular',
+  'IBMPlexSans_500Medium',
+  'IBMPlexSans_600SemiBold',
+  'IBMPlexSans_700Bold',
+];
+const fontFaces = FACES.map(
+  (face) =>
+    `@font-face{font-family:"${face}";src:url("/fonts/${face}.woff2") format("woff2");font-display:swap}`,
+).join('');
+
 export default function Root({ children }: PropsWithChildren) {
   const { htmlAttributes, bodyAttributes, headNodes, bodyNodes } = useServerDocumentContext();
   return (
@@ -43,6 +70,7 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content={palettes.dark.bg} />
 
         <ScrollViewStyleReset />
+        <style dangerouslySetInnerHTML={{ __html: fontFaces }} />
         {headNodes}
       </head>
       <body {...bodyAttributes}>
