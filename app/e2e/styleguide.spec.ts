@@ -84,7 +84,7 @@ test('tapping a status animates the demo door to that status', async ({ page }) 
   await expect(leaf).toHaveAttribute('fill', /9F1F1A|159, 31, 26/i);
   await expect(leaf).toHaveAttribute('d', /L16\.4 4\.2V21L6 21Z/);
   await expect(page.getByRole('button', { name: 'Busy', exact: true }).first()).toHaveAttribute(
-    'aria-selected',
+    'aria-pressed',
     'true',
   );
 });

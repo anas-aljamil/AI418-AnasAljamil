@@ -3,6 +3,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radii, space, touchTarget } from '@/theme/tokens';
 import { Text } from './Text';
+import { toggleState } from '@/lib/a11y';
 
 interface ChipProps {
   label: string;
@@ -31,7 +32,7 @@ export function Chip({
   return (
     <Pressable
       accessibilityRole="button"
-      aria-selected={selected}
+      {...toggleState(selected)}
       aria-disabled={!!disabled || !!dimmed}
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}

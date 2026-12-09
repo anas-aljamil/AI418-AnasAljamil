@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, View, type ViewProps } from 'react-nat
 import { useTheme } from '@/theme/ThemeProvider';
 import { radii, space, touchTarget } from '@/theme/tokens';
 import { Text } from './Text';
+import { toggleState } from '@/lib/a11y';
 
 export function Card({ style, ...rest }: ViewProps) {
   const { colors } = useTheme();
@@ -126,7 +127,7 @@ export function IconButton({ icon, label, onPress, selected, disabled }: IconBut
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      aria-selected={selected}
+      {...toggleState(selected)}
       aria-disabled={!!disabled}
       disabled={disabled}
       onPress={onPress}
