@@ -18,7 +18,6 @@ import { useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View, type TextInputInstance } from 'react-native';
 import { Redirect, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import Languages from 'lucide-react-native/icons/languages';
 
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthProvider';
@@ -26,15 +25,14 @@ import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { AboutMawjood } from '@/features/auth/AboutMawjood';
+import { AuthBarActions } from '@/features/auth/AuthBarActions';
 import { AuthFrame } from '@/features/auth/AuthFrame';
 import { demoAccounts } from '@/features/auth/demo';
 import { SignInCorridor } from '@/features/auth/SignInCorridor';
-import { currentLanguage, switchLanguage } from '@/i18n';
 import { errorKey } from '@/lib/errors';
 import { useLayout } from '@/lib/layout';
 import { safeNext } from '@/lib/nav';
 import { canSignInWith, UNIVERSITY_DOMAIN } from '@/lib/validation';
-import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
 
 // Four doors in a row; each column is the door plus room for its status word.
@@ -43,7 +41,6 @@ const SCENE_ROOM = space.lg;
 
 export default function SignInScreen() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
   const { state, signIn } = useAuth();
   const { next } = useLocalSearchParams<{ next?: string }>();
   const [email, setEmail] = useState('');
@@ -104,25 +101,13 @@ export default function SignInScreen() {
   };
   const demo = demoAccounts(process.env.EXPO_PUBLIC_DEMO);
 
-  const otherLanguage = currentLanguage() === 'ar' ? 'en' : 'ar';
-
   return (
     <AuthFrame
       title={t('signin.hero_title')}
       subtitle={t('signin.hero_body')}
       scene={<SignInCorridor doorSize={doorSize} />}
-      // The app opens here; the language switch sits in the top corner (owner, 2026-11-10).
-      action={
-        <Button
-          variant="onBand"
-          label={t(`settings.language_${otherLanguage}`)}
-          accessibilityLabel={t('signin.language', {
-            language: t(`settings.language_${otherLanguage}`),
-          })}
-          icon={<Languages color={colors.onBand} size={20} strokeWidth={1.75} />}
-          onPress={() => switchLanguage(otherLanguage)}
-        />
-      }
+      // The app opens here; the theme and language switches sit in the top corner.
+      action={<AuthBarActions />}
     >
       <View style={styles.form}>
         <View style={styles.formHead}>

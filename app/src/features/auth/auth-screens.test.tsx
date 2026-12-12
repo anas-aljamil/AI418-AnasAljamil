@@ -38,9 +38,10 @@ describe('language switch on sign-in', () => {
     const order = screen
       .getAllByRole(/button|header/)
       .map((el) => el.props.accessibilityLabel ?? '');
-    expect(order.indexOf('Change the language to العربية')).toBe(0);
+    // The theme button, then the language button in the corner, both before the title.
+    expect(order.indexOf('Switch to the dark theme')).toBe(0);
+    expect(order.indexOf('Change the language to العربية')).toBe(1);
   });
-
   it('switches to Arabic in one tap', async () => {
     await renderWithProviders(<SignInScreen />, 'en');
     await fireEvent.press(screen.getByRole('button', { name: 'Change the language to العربية' }));
@@ -51,6 +52,20 @@ describe('language switch on sign-in', () => {
     await renderWithProviders(<SignInScreen />, 'ar');
     await fireEvent.press(screen.getByRole('button', { name: 'غيّر اللغة إلى English' }));
     expect(switchLanguage).toHaveBeenCalledWith('en');
+  });
+});
+
+describe('theme switch on sign-in', () => {
+  it('switches to the other theme in one tap and offers the way back', async () => {
+    await renderWithProviders(<SignInScreen />, 'en');
+    await fireEvent.press(screen.getByRole('button', { name: 'Switch to the dark theme' }));
+    expect(await screen.findByRole('button', { name: 'Switch to the light theme' })).toBeTruthy();
+  });
+
+  it('names the action in Arabic', async () => {
+    await renderWithProviders(<SignInScreen />, 'ar');
+    // The theme saved by the test above may still be in the mocked storage.
+    expect(screen.getByRole('button', { name: /^بدّل إلى المظهر (الداكن|الفاتح)$/ })).toBeTruthy();
   });
 });
 
