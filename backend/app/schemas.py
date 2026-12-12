@@ -37,9 +37,10 @@ def _strip_or_none(value: str | None) -> str | None:
     return value or None
 
 
-def _on_quarter_hour(value: time) -> time:
-    if value.minute % 15 or value.second or value.microsecond:
-        raise ValueError("must be on a 15-minute boundary (e.g. 09:00, 09:15)")
+def _on_five_minutes(value: time) -> time:
+    # Schedule times sit on a 5-minute grid (15 minutes until 2026-12-12, owner decision).
+    if value.minute % 5 or value.second or value.microsecond:
+        raise ValueError("must be on a 5-minute boundary (e.g. 09:00, 09:05)")
     return value
 
 
@@ -56,7 +57,7 @@ def _optional_text(max_length: int):
 OptionalText40 = _optional_text(40)
 OptionalText60 = _optional_text(60)
 OptionalText200 = _optional_text(200)
-QuarterHour = Annotated[time, AfterValidator(_on_quarter_hour)]
+FiveMinutes = Annotated[time, AfterValidator(_on_five_minutes)]
 Email = Annotated[str, Field(max_length=254, pattern=r"^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$")]
 Password = Annotated[str, Field(min_length=8, max_length=128)]
 NameAr = Annotated[str, Field(min_length=2, max_length=100)]
@@ -360,8 +361,8 @@ class WhenIn(BaseModel):
 
 class BlockIn(WhenIn):
     kind: BlockKind = "office_hours"
-    start_time: QuarterHour
-    end_time: QuarterHour
+    start_time: FiveMinutes
+    end_time: FiveMinutes
     label: OptionalText40
 
     @field_validator("end_time")
@@ -374,8 +375,8 @@ class BlockIn(WhenIn):
 
 
 class PeriodIn(WhenIn):
-    start_time: QuarterHour
-    end_time: QuarterHour
+    start_time: FiveMinutes
+    end_time: FiveMinutes
 
     @field_validator("end_time")
     @classmethod
@@ -391,8 +392,8 @@ class ClosureIn(WhenIn):
     ("20:00" to "08:00"); equal times close the whole day. Any day of the week."""
 
     _working_days: bool = False
-    start_time: QuarterHour
-    end_time: QuarterHour
+    start_time: FiveMinutes
+    end_time: FiveMinutes
 
 
 class SkipIn(BaseModel):

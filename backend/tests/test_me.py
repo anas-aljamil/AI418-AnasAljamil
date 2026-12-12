@@ -135,7 +135,7 @@ def test_schedule_input_is_validated(client, auth):
     headers = auth(NORA)
     for bad in (
         {"day_of_week": 5, "start_time": "10:00", "end_time": "11:00"},  # Friday
-        {"day_of_week": 1, "start_time": "10:10", "end_time": "11:00"},  # off the grid
+        {"day_of_week": 1, "start_time": "10:07", "end_time": "11:00"},  # off the grid
         {"day_of_week": 1, "start_time": "11:00", "end_time": "10:00"},
     ):  # backwards
         assert client.post(SCHEDULE, json=bad, headers=headers).json()["error"]["code"] == "VALIDATION_ERROR"
@@ -268,7 +268,7 @@ def test_booking_periods_cannot_overlap_and_are_validated(client, auth):
     assert touching.status_code == 201
     for bad in (
         {"day_of_week": 5, "start_time": "10:00", "end_time": "11:00"},  # Friday
-        {"day_of_week": 1, "start_time": "10:10", "end_time": "11:00"},  # off the grid
+        {"day_of_week": 1, "start_time": "10:07", "end_time": "11:00"},  # off the grid
         {"day_of_week": 1, "start_time": "11:00", "end_time": "11:00"},  # empty
     ):
         assert client.post(PERIODS, json=bad, headers=headers).json()["error"]["code"] == "VALIDATION_ERROR"
@@ -333,10 +333,13 @@ def test_closed_hours_input_is_validated(client, auth):
     headers = auth(KHALID)
     for bad in (
         {"day_of_week": 7, "start_time": "10:00", "end_time": "11:00"},
-        {"day_of_week": 1, "start_time": "10:10", "end_time": "11:00"},
+        {"day_of_week": 1, "start_time": "10:07", "end_time": "11:00"},
         {"day_of_week": 1, "start_time": "24:00", "end_time": "11:00"},
     ):
         assert client.post(CLOSED, json=bad, headers=headers).json()["error"]["code"] == "VALIDATION_ERROR"
+    # Any 5-minute step is on the grid (15 minutes until 2026-12-12).
+    five = {"day_of_week": 1, "start_time": "10:05", "end_time": "11:55"}
+    assert client.post(CLOSED, json=five, headers=headers).status_code == 201
 
 
 def test_a_student_changes_their_own_year_and_department(client, auth):

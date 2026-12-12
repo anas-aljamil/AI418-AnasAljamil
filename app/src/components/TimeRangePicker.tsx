@@ -1,14 +1,15 @@
 /**
- * A weekly time range on the 15-minute grid, picked as a start and an end, each on an hour
+ * A weekly time range on the 5-minute grid, picked as a start and an end, each on an hour
  * wheel and a minute wheel, side by side under "Starts" and "Ends" (owner choice 2026-12-12,
  * option C of the time picker designs, components/TimeWheel.tsx). The end wheel lists only
  * ends after the start, so a range can never end before it starts; moving the start keeps the
  * length. The length is shown under the wheels. (2026-12-09 to 2026-12-12 the end was a menu
  * of lengths, "1 hour 30 minutes, until 9:30 AM"; before that, menus and rows of chips.)
  *
- * Values stay "HH:MM" on the 24-hour clock, as the API stores them.
- * - Same-day ranges (timetable, booking times) offer starts from 7 AM to 9:45 PM and end by
- *   11:45 PM.
+ * Values stay "HH:MM" on the 24-hour clock, as the API stores them, on the 5-minute grid
+ * (owner decision 2026-12-12; a 15-minute grid before, so the minute wheels went 00, 15, 30, 45).
+ * - Same-day ranges (timetable, booking times) offer starts from 7 AM to 9:55 PM and end by
+ *   11:55 PM.
  * - Overnight ranges (closed message hours) offer every start and may run past midnight, up to
  *   a whole day, which is stored as an end equal to the start.
  */
@@ -29,12 +30,12 @@ import {
   type WheelItem,
 } from './TimeWheel';
 
-const STEP = 15;
+const STEP = 5;
 const DAY = 24 * 60;
 /** The latest end of a same-day range (the API needs the end after the start, same day). */
 const LAST_END = DAY - STEP;
 const FIRST_WORK_START = 7 * 60;
-const LAST_WORK_START = 21 * 60 + 45;
+const LAST_WORK_START = 21 * 60 + 55;
 
 export interface TimeRange {
   start_time: string;
@@ -67,7 +68,7 @@ export function TimeRangePicker({ value, onChange, overnight = false }: TimeRang
     onChange({ start_time: timeOfDay(nextStart), end_time: timeOfDay(nextStart + fitted) });
   };
 
-  // A start saved before outside 7 AM-9:45 PM still shows, so the current value is listed.
+  // A start saved before outside 7 AM-9:55 PM still shows, so the current value is listed.
   const starts: number[] = [];
   for (let at = 0; at < DAY; at += STEP) {
     const inHours = overnight || (at >= FIRST_WORK_START && at <= LAST_WORK_START);

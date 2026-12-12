@@ -4,8 +4,8 @@
  * - Booking: the times students can book in, inside or outside office hours;
  * - Messages: the weekly hours when students cannot write.
  * Each view is a week (WeekAgenda: a list per day on phones, a week grid on desktop), and each
- * item is added, edited and deleted in a sheet. Times are Riyadh times on a 15-minute grid,
- * picked as a start and a length from two menus (TimeRangePicker); a new item may go on
+ * item is added, edited and deleted in a sheet. Times are Riyadh times on a 5-minute grid,
+ * picked as a start and an end on wheels (TimeRangePicker); a new item may go on
  * several days at once. Each repeats every week, every week until a date, or happens on one
  * date (WhenPicker, 2026-11-11); a saved weekly item can leave out single dates. Overlaps are
  * refused by the API. (The usual appointment length setting was removed on 2026-11-11.)
