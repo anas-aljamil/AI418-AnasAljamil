@@ -76,8 +76,13 @@ function nearestFree(items: WheelItem[], from: number): number | null {
   return null;
 }
 
-// CSS scroll snapping for the browser build (not in React Native's style types).
-const webSnap = Platform.select({ web: { scrollSnapType: 'y mandatory' } as unknown as ViewStyle });
+// CSS scroll snapping for the browser build (not in React Native's style types). Scroll
+// anchoring is off: when rows above the chosen one go (the end wheel after a later start), the
+// browser would slide the wheel up to keep the rows in view, and the wheel would read that as a
+// choice (2:00 PM became 1:45 PM, found by e2e/p5.spec.ts on 2026-12-12).
+const webSnap = Platform.select({
+  web: { scrollSnapType: 'y mandatory', overflowAnchor: 'none' } as unknown as ViewStyle,
+});
 const webSnapItem = Platform.select({ web: { scrollSnapAlign: 'center' } as unknown as ViewStyle });
 
 export function Wheel({ label, items, selected, onSelect, row, rows, compact }: WheelProps) {
