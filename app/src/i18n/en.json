@@ -208,6 +208,8 @@
     "evening": "Good evening, {{name}}"
   },
   "signin": {
+    "theme_dark": "Switch to the dark theme",
+    "theme_light": "Switch to the light theme",
     "language": "Change the language to {{language}}",
     "title": "Sign in",
     "subtitle": "Use your university email. Your account decides whether you see the student or professor screens.",
@@ -1000,6 +1002,7 @@
   },
   "voice": {
     "open": "Ask by voice",
+    "button_hint": "Say, for example: “Is Dr. Noura in?”",
     "title": "Ask by voice",
     "listen_in": "Listening in",
     "listening": "Listening…",

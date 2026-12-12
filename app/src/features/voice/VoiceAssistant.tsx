@@ -9,9 +9,13 @@
  * "Try again" and "Type instead"; a professor it picked can be rejected with "Not this
  * professor". Nothing happens without a tap, so a wrong guess costs one tap. The microphone is
  * hidden where the browser has no recognizer (Firefox, Expo Go) or when voice is off in Settings.
+ *
+ * Owner request 2026-12-12: the small microphone in the app bar was easy to miss, so the button
+ * is now a large one on the band, under the greeting: a lit circle with the microphone, "Ask by
+ * voice" and an example question, as wide as the column on phones.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import Mic from 'lucide-react-native/icons/mic';
@@ -23,7 +27,6 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Door } from '@/components/Door';
 import { statusSentence } from '@/components/StatusLabel';
-import { IconButton } from '@/components/Surfaces';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { recordHabit } from '@/features/adaptive/habits';
@@ -32,18 +35,19 @@ import { useNow } from '@/lib/hooks';
 import { officeText, professorName } from '@/lib/names';
 import { useSettings } from '@/settings/SettingsProvider';
 import { useTheme } from '@/theme/ThemeProvider';
-import { space, type Language } from '@/theme/tokens';
+import { pressScale, radii, space, touchTarget, type Language } from '@/theme/tokens';
 import { parseAlternatives, type VoiceIntent } from './commands';
 import { voiceNextMove } from './nextMove';
 import { speak, useSpeech, useSpeechSupported } from './useSpeech';
 
 interface VoiceAssistantProps {
-  onBand?: boolean;
+  /** Stretch to the column (phones); beside the corridor on desktop it keeps its own width. */
+  block?: boolean;
   /** "Type instead": close and put the cursor in Home's search field. */
   onTypeInstead: () => void;
 }
 
-export function VoiceAssistant({ onBand = false, onTypeInstead }: VoiceAssistantProps) {
+export function VoiceAssistant({ block = false, onTypeInstead }: VoiceAssistantProps) {
   const { t, i18n } = useTranslation();
   const appLanguage: Language = i18n.language === 'ar' ? 'ar' : 'en';
   const { colors } = useTheme();
@@ -66,15 +70,47 @@ export function VoiceAssistant({ onBand = false, onTypeInstead }: VoiceAssistant
 
   return (
     <>
-      <IconButton
-        label={t('voice.open')}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('voice.open')}
+        accessibilityHint={t('voice.button_hint')}
         onPress={() => {
           setOpen(true);
           // Started from the tap itself: browsers ask for the microphone only after a gesture.
           listen(appLanguage);
         }}
-        icon={<Mic color={onBand ? colors.onBand : colors.text} size={24} strokeWidth={1.75} />}
-      />
+        style={(state) => {
+          // `focused` is reported on the web build (keyboard navigation).
+          const focused = 'focused' in state && (state as { focused?: boolean }).focused;
+          return [
+            styles.voice,
+            block ? styles.voiceBlock : styles.voiceSelf,
+            {
+              backgroundColor: colors.bandRaised,
+              borderColor: colors.onBand,
+              transform: [{ scale: state.pressed ? pressScale : 1 }],
+            },
+            focused && {
+              outlineColor: colors.onBand,
+              outlineWidth: 2,
+              outlineStyle: 'solid',
+              outlineOffset: 2,
+            },
+          ];
+        }}
+      >
+        <View style={[styles.mic, { backgroundColor: colors.onBand }]}>
+          <Mic color={colors.band} size={26} strokeWidth={2} />
+        </View>
+        <View style={styles.voiceText}>
+          <Text weight="semibold" color="onBand">
+            {t('voice.open')}
+          </Text>
+          <Text variant="caption" color="onBandMuted">
+            {t('voice.button_hint')}
+          </Text>
+        </View>
+      </Pressable>
       <BottomSheet visible={open} title={t('voice.title')} onClose={close}>
         {open ? (
           <VoicePanel
@@ -335,6 +371,27 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
 }
 
 const styles = StyleSheet.create({
+  voice: {
+    minHeight: touchTarget + space.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    borderWidth: 1.5,
+    borderRadius: radii.pill,
+    paddingVertical: space.xs,
+    paddingStart: space.xs,
+    paddingEnd: space.lg,
+  },
+  voiceBlock: { alignSelf: 'stretch' },
+  voiceSelf: { alignSelf: 'flex-start' },
+  mic: {
+    width: touchTarget,
+    height: touchTarget,
+    borderRadius: touchTarget / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  voiceText: { flexShrink: 1, gap: 2 },
   panel: { gap: space.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs },
   answer: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

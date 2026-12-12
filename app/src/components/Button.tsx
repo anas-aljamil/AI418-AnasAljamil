@@ -19,6 +19,8 @@ interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> {
   icon?: React.ReactNode;
   /** Stretch to the container width (sticky bars, sheets). */
   block?: boolean;
+  /** Show only the icon in a 48 x 48 square; the label becomes the accessible name. */
+  iconOnly?: boolean;
 }
 
 /** Buttons with press feedback (scale 0.97, 120 ms), a 48 minimum target and a visible focus ring. */
@@ -27,6 +29,7 @@ export function Button({
   variant = 'primary',
   icon,
   block,
+  iconOnly,
   disabled,
   ...rest
 }: ButtonProps) {
@@ -56,6 +59,7 @@ export function Button({
       <Pressable
         accessibilityRole="button"
         aria-disabled={!!disabled}
+        accessibilityLabel={iconOnly ? label : undefined}
         disabled={disabled}
         onPressIn={() => press(pressScale)}
         onPressOut={() => press(1)}
@@ -64,6 +68,7 @@ export function Button({
           const focused = 'focused' in state && (state as { focused?: boolean }).focused;
           return [
             styles.base,
+            iconOnly && styles.square,
             {
               backgroundColor: filled ? tint : 'transparent',
               borderColor: variant === 'quiet' ? 'transparent' : tint,
@@ -81,9 +86,11 @@ export function Button({
       >
         <View style={styles.content}>
           {icon}
-          <Text variant="label" color={textColor}>
-            {label}
-          </Text>
+          {iconOnly ? null : (
+            <Text variant="label" color={textColor}>
+              {label}
+            </Text>
+          )}
         </View>
       </Pressable>
     </Animated.View>
@@ -99,5 +106,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     justifyContent: 'center',
   },
+  square: { width: touchTarget, paddingHorizontal: 0 },
   content: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs },
 });

@@ -120,12 +120,17 @@ export default function HomeScreen() {
   const answer = pins.data?.length ? inOfficeNow(pins.data, language) : null;
 
   const greeting = (
-    <View style={desktop ? styles.greeting : undefined}>
+    <View>
       <Text variant="heading" role="heading" color="onBand">
         {t(greetingKey(now), { name: firstName(user, language) })}
       </Text>
       {answer ? <Text color="onBandMuted">{t(answer.key, { count: answer.count })}</Text> : null}
     </View>
+  );
+  // Ask by voice (M3 conversational layer), large under the greeting so it is found at once
+  // (owner request 2026-12-12); hidden where the browser cannot listen.
+  const voice = (
+    <VoiceAssistant block={!desktop} onTypeInstead={() => searchRef.current?.focus()} />
   );
 
   // The student's pinned professors as doors; while they load, three outlines; with none
@@ -166,20 +171,20 @@ export default function HomeScreen() {
     <Band style={[styles.band, { paddingTop: insets.top + space.sm }]}>
       <View style={[styles.bandInner, desktop ? null : column]}>
         <AppBar onBand>
-          <View style={styles.barEnd}>
-            {/* Ask by voice (M3 conversational layer); hidden where the browser cannot listen. */}
-            <VoiceAssistant onBand onTypeInstead={() => searchRef.current?.focus()} />
-            <NotificationBell onBand />
-          </View>
+          <NotificationBell onBand />
         </AppBar>
         {desktop ? (
           <View style={styles.bandRow}>
-            {greeting}
+            <View style={styles.greetingColumn}>
+              {greeting}
+              {voice}
+            </View>
             <View style={styles.grow}>{doors}</View>
           </View>
         ) : (
           <>
             {greeting}
+            {voice}
             {doors}
           </>
         )}
@@ -326,9 +331,8 @@ const styles = StyleSheet.create({
   page: { paddingBottom: space.xl },
   band: { paddingHorizontal: space.md, paddingBottom: space.md },
   bandInner: { gap: space.sm },
-  barEnd: { flexDirection: 'row', alignItems: 'center' },
   bandRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.xl },
-  greeting: { width: 360, paddingTop: space.md },
+  greetingColumn: { width: 360, paddingTop: space.md, gap: space.md },
   emptyPins: { gap: space.xs, alignItems: 'flex-start', paddingVertical: space.sm },
   body: { paddingHorizontal: space.md, paddingTop: space.md },
   main: { gap: space.md },

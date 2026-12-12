@@ -20,6 +20,7 @@ import { DepartmentPicker } from '@/components/DepartmentPicker';
 import { Segmented } from '@/components/Segmented';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
+import { AuthBarActions } from '@/features/auth/AuthBarActions';
 import { AuthFrame } from '@/features/auth/AuthFrame';
 import { errorKey } from '@/lib/errors';
 import {
@@ -132,7 +133,7 @@ export default function SignUpScreen() {
   if (pendingEmail) {
     return (
       // The door is closed: the account exists but waits for an administrator.
-      <AuthFrame title={t('signup.pending_title')} door="away">
+      <AuthFrame title={t('signup.pending_title')} door="away" action={<AuthBarActions />}>
         <Text>{t('signup.pending_body', { email: pendingEmail })}</Text>
         <Button label={t('signup.back_to_sign_in')} onPress={backToSignIn} />
       </AuthFrame>
@@ -140,7 +141,11 @@ export default function SignUpScreen() {
   }
 
   return (
-    <AuthFrame title={t('signup.title')} subtitle={t('signup.subtitle')}>
+    <AuthFrame
+      title={t('signup.title')}
+      subtitle={t('signup.subtitle')}
+      action={<AuthBarActions />}
+    >
       <View style={styles.form}>
         <View style={styles.group}>
           <Text variant="label">{t('signup.role')}</Text>
