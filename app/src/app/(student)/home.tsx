@@ -127,8 +127,8 @@ export default function HomeScreen() {
       {answer ? <Text color="onBandMuted">{t(answer.key, { count: answer.count })}</Text> : null}
     </View>
   );
-  // Ask by voice (M3 conversational layer), large under the greeting so it is found at once
-  // (owner request 2026-12-12); hidden where the browser cannot listen.
+  // Ask by voice (M3 conversational layer), large and right under the search field, the other
+  // way to find a professor (owner requests 2026-12-12); hidden where the browser cannot listen.
   const voice = (
     <VoiceAssistant block={!desktop} onTypeInstead={() => searchRef.current?.focus()} />
   );
@@ -175,16 +175,12 @@ export default function HomeScreen() {
         </AppBar>
         {desktop ? (
           <View style={styles.bandRow}>
-            <View style={styles.greetingColumn}>
-              {greeting}
-              {voice}
-            </View>
+            <View style={styles.greetingColumn}>{greeting}</View>
             <View style={styles.grow}>{doors}</View>
           </View>
         ) : (
           <>
             {greeting}
-            {voice}
             {doors}
           </>
         )}
@@ -237,6 +233,7 @@ export default function HomeScreen() {
   const main = (
     <View style={styles.main}>
       {searchField}
+      {voice}
       {showNotice ? <ConnectionNotice offline={!online} since={new Date(lastUpdated)} /> : null}
       {desktop ? null : ticket}
       {searching ? (
@@ -332,7 +329,7 @@ const styles = StyleSheet.create({
   band: { paddingHorizontal: space.md, paddingBottom: space.md },
   bandInner: { gap: space.sm },
   bandRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.xl },
-  greetingColumn: { width: 360, paddingTop: space.md, gap: space.md },
+  greetingColumn: { width: 360, paddingTop: space.md },
   emptyPins: { gap: space.xs, alignItems: 'flex-start', paddingVertical: space.sm },
   body: { paddingHorizontal: space.md, paddingTop: space.md },
   main: { gap: space.md },

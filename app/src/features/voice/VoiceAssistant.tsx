@@ -10,9 +10,10 @@
  * professor". Nothing happens without a tap, so a wrong guess costs one tap. The microphone is
  * hidden where the browser has no recognizer (Firefox, Expo Go) or when voice is off in Settings.
  *
- * Owner request 2026-12-12: the small microphone in the app bar was easy to miss, so the button
- * is now a large one on the band, under the greeting: a lit circle with the microphone, "Ask by
- * voice" and an example question, as wide as the column on phones.
+ * Owner requests 2026-12-12: the small microphone in the app bar was easy to miss, so the button
+ * is now a large one right under Home's search field: a filled circle with the microphone, "Ask
+ * by voice" and an example question, outlined in the primary colour, as wide as the column on
+ * phones.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -41,7 +42,7 @@ import { voiceNextMove } from './nextMove';
 import { speak, useSpeech, useSpeechSupported } from './useSpeech';
 
 interface VoiceAssistantProps {
-  /** Stretch to the column (phones); beside the corridor on desktop it keeps its own width. */
+  /** Stretch to the column (phones); on desktop it keeps its own width. */
   block?: boolean;
   /** "Type instead": close and put the cursor in Home's search field. */
   onTypeInstead: () => void;
@@ -86,12 +87,12 @@ export function VoiceAssistant({ block = false, onTypeInstead }: VoiceAssistantP
             styles.voice,
             block ? styles.voiceBlock : styles.voiceSelf,
             {
-              backgroundColor: colors.bandRaised,
-              borderColor: colors.onBand,
+              backgroundColor: state.pressed ? colors.tint : colors.surface,
+              borderColor: colors.primary,
               transform: [{ scale: state.pressed ? pressScale : 1 }],
             },
             focused && {
-              outlineColor: colors.onBand,
+              outlineColor: colors.primary,
               outlineWidth: 2,
               outlineStyle: 'solid',
               outlineOffset: 2,
@@ -99,14 +100,14 @@ export function VoiceAssistant({ block = false, onTypeInstead }: VoiceAssistantP
           ];
         }}
       >
-        <View style={[styles.mic, { backgroundColor: colors.onBand }]}>
-          <Mic color={colors.band} size={26} strokeWidth={2} />
+        <View style={[styles.mic, { backgroundColor: colors.primary }]}>
+          <Mic color={colors.onPrimary} size={26} strokeWidth={2} />
         </View>
         <View style={styles.voiceText}>
-          <Text weight="semibold" color="onBand">
+          <Text weight="semibold" color="primary">
             {t('voice.open')}
           </Text>
-          <Text variant="caption" color="onBandMuted">
+          <Text variant="caption" color="muted">
             {t('voice.button_hint')}
           </Text>
         </View>
