@@ -218,9 +218,16 @@ test('a professor adds a booking time outside office hours and a student sees it
   // A new booking time starts on Sunday; this one is Tuesday only.
   await professor.getByRole('button', { name: 'Sunday', exact: true }).click();
   await professor.getByRole('button', { name: 'Tuesday', exact: true }).click();
-  // 1:00 PM for the default hour: Khalid has no office hours or classes then.
-  await professor.getByRole('radio', { name: '1 PM', exact: true }).click();
-  await professor.getByRole('radio', { name: '1:00 PM', exact: true }).click();
+  // 1:00 PM for the default hour: Khalid has no office hours or classes then. The start
+  // and end wheels both have a "1 PM" row (2026-12-12), so go by the start's wheels.
+  await professor
+    .getByRole('radiogroup', { name: 'Start hour' })
+    .getByRole('radio', { name: '1 PM', exact: true })
+    .click();
+  await professor
+    .getByRole('radiogroup', { name: 'Start minutes' })
+    .getByRole('radio', { name: '1:00 PM', exact: true })
+    .click();
   await expect(shown(professor, 'Tuesday, 1:00 PM–2:00 PM')).toBeVisible();
   await shoot(professor, 'en-7-booking-time-sheet');
   await professor.getByRole('button', { name: 'Save booking time' }).click();

@@ -1,11 +1,11 @@
 /**
- * Booking sheet (DESIGN.md 7.5): the start is chosen on an hour wheel and a minute wheel
- * (2026-11-18), the day's first free start to begin with; unavailable times stay, cannot be
- * chosen and say why; the length is optional (15 minutes unless changed) and any 5-minute step
- * that fits; an error never loses the topic or note (a time someone else just took moves to
+ * Booking sheet (DESIGN.md 7.5): the start and the end are each chosen on an hour wheel and a
+ * minute wheel (start 2026-11-18, end 2026-12-12), the day's first free start to begin with,
+ * ending 15 minutes later; unavailable starts stay, cannot be chosen and say why; the end
+ * wheel lists every 5-minute end that fits and nothing past it; an error never loses the topic or note (a time someone else just took moves to
  * the first free one), and success shows the "Booked with ..." moment.
  */
-import { screen, waitFor, fireEvent } from '@testing-library/react-native';
+import { screen, waitFor, fireEvent, within } from '@testing-library/react-native';
 
 import { api, ApiError } from '@/api/client';
 import type { ProfessorDetail } from '@/api/types';
@@ -79,12 +79,17 @@ function serve(onBook: () => unknown) {
   });
 }
 
-/** Turns the wheels to a start: the hour first when it is another one, then the minutes.
+/** One wheel, by its name ("Start hour", "End minutes"), to find its rows in. */
+const wheel = async (name: string) => within(await screen.findByLabelText(name));
+
+/** Turns a pair of wheels to a time: the hour first when it is another one, then the minutes.
  * Each wheel row is a radio, so a tap chooses it, as a screen reader would. */
-async function chooseStart(time: string, hour?: string) {
-  if (hour) await fireEvent.press(await screen.findByRole('radio', { name: hour }));
-  await fireEvent.press(await screen.findByRole('radio', { name: time }));
+async function turn(side: 'Start' | 'End', time: string, hour?: string) {
+  if (hour) await fireEvent.press((await wheel(`${side} hour`)).getByRole('radio', { name: hour }));
+  await fireEvent.press((await wheel(`${side} minutes`)).getByRole('radio', { name: time }));
 }
+const chooseStart = (time: string, hour?: string) => turn('Start', time, hour);
+const chooseEnd = (time: string, hour?: string) => turn('End', time, hour);
 
 async function chooseTimeAndTopic() {
   await renderWithProviders(<BookingSheet professor={noura} visible onClose={() => undefined} />);
@@ -121,7 +126,7 @@ it('moves a time someone else just took to the first free one, and reloads the t
     await screen.findByText('This time was just booked by someone else. Choose another time.'),
   ).toBeTruthy();
   // The wheel is back on the day's first free start; the topic stays.
-  expect(screen.getByRole('radio', { name: '10:00 AM' })).toBeChecked();
+  expect((await wheel('Start minutes')).getByRole('radio', { name: '10:00 AM' })).toBeChecked();
   expect(screen.getByRole('button', { name: 'Book 10:00 AM, 15 min' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Advising' })).toBeSelected();
   await waitFor(() =>
@@ -162,25 +167,22 @@ it('shows the booked moment: the professor, the time, and the new ticket', async
   });
 });
 
-it('shows the free stretches and lets the student choose any length that fits', async () => {
+it('shows the free stretches and lets the student choose any end that fits', async () => {
   serve(() => {
     throw new ApiError(409, 'BOOKING_LIMIT', 'raw'); // only the request body matters here
   });
   await renderWithProviders(<BookingSheet professor={noura} visible onClose={() => undefined} />);
   expect(await screen.findByText('Free: 10:00 AM–10:15 AM, 11:00 AM–12:00 PM')).toBeTruthy();
   await chooseStart('11:00 AM', '11 AM');
-  // Length is optional: the professor's usual 15 minutes, folded until the student changes it.
-  expect(screen.getByText('15 min, until 11:15 AM')).toBeTruthy();
-  expect(screen.getByText('The suggested length')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: '5 minutes longer' })).toBeNull();
-  await fireEvent.press(screen.getByRole('button', { name: 'Change length' }));
-  // Then 5 minutes longer, up to 60.
-  await fireEvent.press(screen.getByRole('button', { name: '5 minutes longer' }));
-  await fireEvent.press(screen.getByRole('button', { name: '5 minutes longer' }));
-  expect(screen.getByText('25 min, until 11:25 AM')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: '60 minutes' }));
-  expect(screen.getByRole('button', { name: '5 minutes longer' })).toBeDisabled();
-  await fireEvent.press(screen.getByRole('button', { name: '5 minutes shorter' }));
+  // The end starts 15 minutes after the start.
+  expect(screen.getByText('11:15 AM')).toBeTruthy();
+  expect(screen.getByText('15 minutes')).toBeTruthy();
+  await chooseEnd('11:25 AM');
+  expect(screen.getByText('25 minutes')).toBeTruthy();
+  // Ends go up to the end of the free stretch, 12:00 PM, and no further.
+  await chooseEnd('12:00 PM', '12 PM');
+  expect((await wheel('End minutes')).queryByRole('radio', { name: '12:05 PM' })).toBeNull();
+  await chooseEnd('11:55 AM', '11 AM');
   await fireEvent.press(screen.getByRole('button', { name: 'Book 11:00 AM, 55 min' }));
   expect(mockApi).toHaveBeenCalledWith('/appointments', 'POST', {
     professor_id: 1,
@@ -197,10 +199,12 @@ it('fits the length to a start with less free time', async () => {
   });
   await renderWithProviders(<BookingSheet professor={noura} visible onClose={() => undefined} />);
   await chooseStart('10:10 AM');
-  expect(screen.getByText('5 min, until 10:15 AM')).toBeTruthy();
-  expect(screen.getByText('Up to 5 min from 10:10 AM')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: 'Change length' }));
-  expect(screen.getByRole('button', { name: '5 minutes shorter' })).toBeDisabled();
+  expect(screen.getByText('5 minutes')).toBeTruthy();
+  // The only end left is 10:15, where the next booking begins.
+  const ends = await wheel('End minutes');
+  expect(ends.getAllByRole('radio').map((row) => row.props.accessibilityLabel)).toEqual([
+    '10:15 AM',
+  ]);
 });
 
 it('starts on the first free time of the day, with hours and minutes on two wheels', async () => {
@@ -209,10 +213,13 @@ it('starts on the first free time of the day, with hours and minutes on two whee
   });
   await renderWithProviders(<BookingSheet professor={noura} visible onClose={() => undefined} />);
   // The hour wheel and the minute wheel each have the band's row checked.
-  expect(await screen.findByRole('radio', { name: '10 AM' })).toBeChecked();
-  expect(screen.getByRole('radio', { name: '11 AM' })).not.toBeChecked();
-  expect(screen.getByRole('radio', { name: '10:00 AM' })).toBeChecked();
-  expect(screen.getByText('Starts at 10:00 AM')).toBeTruthy();
+  const hours = await wheel('Start hour');
+  expect(hours.getByRole('radio', { name: '10 AM' })).toBeChecked();
+  expect(hours.getByRole('radio', { name: '11 AM' })).not.toBeChecked();
+  expect((await wheel('Start minutes')).getByRole('radio', { name: '10:00 AM' })).toBeChecked();
+  expect((await wheel('End minutes')).getByRole('radio', { name: '10:15 AM' })).toBeChecked();
+  expect(screen.getByText('Starts')).toBeTruthy();
+  expect(screen.getByText('Ends')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Book 10:00 AM, 15 min' })).toBeEnabled();
 });
 
@@ -228,8 +235,8 @@ it('dims a taken start, says why, and skips it; another hour keeps a free minute
   await chooseStart('10:05 AM');
   expect(screen.getByRole('button', { name: 'Book 10:05 AM, 10 min' })).toBeEnabled();
   // 11:05 is not a start, so the 11 o'clock hour opens on its first free minute.
-  await fireEvent.press(screen.getByRole('radio', { name: '11 AM' }));
-  expect(screen.getByRole('radio', { name: '11:00 AM' })).toBeChecked();
+  await chooseStart('11:00 AM', '11 AM');
+  expect((await wheel('Start minutes')).getByRole('radio', { name: '11:00 AM' })).toBeChecked();
   expect(screen.getByRole('button', { name: 'Book 11:00 AM, 15 min' })).toBeEnabled();
 });
 

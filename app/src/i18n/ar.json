@@ -474,23 +474,13 @@
     "option_taken": "{{time}}، محجوز",
     "option_past": "{{time}}، مضى وقته",
     "start": "البداية",
-    "length": "المدة (اختياري)",
-    "change_length": "غيّر المدة",
-    "usual_length": "المدة المقترحة",
     "free": "متاح: {{windows}}",
     "window": "{{start}}–{{end}}",
     "no_free": "لا وقت متاح في هذا اليوم. اختر يومًا آخر.",
-    "length_value": "{{minutes}} دقيقة، حتى {{end}}",
-    "length_max": "حتى {{minutes}} دقيقة من {{time}}",
-    "shorter": "أقصر بخمس دقائق",
-    "longer": "أطول بخمس دقائق",
-    "minutes_chip": "{{minutes}} د",
     "choose_start": "اختر وقت البداية",
-    "minutes_long": "{{minutes}} دقيقة",
     "wheel_hour": "الساعة",
     "wheel_minutes": "الدقائق",
     "hour_full": "{{hour}}، محجوزة بالكامل",
-    "start_chosen": "يبدأ الساعة {{time}}",
     "option_short": "{{time}}، الوقت لا يكفي",
     "your_appointment": "موعدك",
     "see_appointments": "عرض مواعيدي"
@@ -632,7 +622,6 @@
     "days_missing": "اختر يومًا واحدًا على الأقل.",
     "day_failed": "لم يُحفظ يوم {{day}}: {{reason}}",
     "saved_for": "حُفظ: {{days}}",
-    "start": "البداية",
     "label": "التسمية (اختيارية)",
     "label_helper": "مثل رمز المقرر",
     "save": "احفظ الفترة",
@@ -886,9 +875,13 @@
     "professor_in": "{{name}} في المكتب الآن"
   },
   "time_picker": {
-    "length": "المدة",
-    "until": "{{length}}، حتى {{end}}",
-    "until_next_day": "{{length}}، حتى {{end}} في اليوم التالي"
+    "starts": "البداية",
+    "ends": "النهاية",
+    "start_hour": "ساعة البداية",
+    "start_minutes": "دقائق البداية",
+    "end_hour": "ساعة النهاية",
+    "end_minutes": "دقائق النهاية",
+    "next_day": "{{time}} في اليوم التالي"
   },
   "duration": {
     "minutes_one": "دقيقة واحدة",

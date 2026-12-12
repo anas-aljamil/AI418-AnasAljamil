@@ -73,9 +73,9 @@ async function chooseFirstFreeTime(page: Page, sheetName: RegExp) {
   const days = sheet.locator('[role="radiogroup"] [role="radio"]:not([aria-disabled="true"])');
   for (let i = 0; i < (await days.count()); i++) {
     await days.nth(i).click();
-    // The start is on two wheels (2026-11-18), and the day's first free start is chosen to
-    // begin with; the line under the wheels says which.
-    const chosen = sheet.getByText(/^(Starts at |يبدأ الساعة )/);
+    // The start and end are on wheels (2026-11-18, 2026-12-12), and the day's first free start
+    // is chosen to begin with; the end wheels appear once there is one.
+    const chosen = sheet.getByRole('radiogroup', { name: /^(End minutes|دقائق النهاية)$/ });
     const shown = await chosen
       .waitFor({ timeout: 3000 })
       .then(() => true)
@@ -104,8 +104,8 @@ test('a student books, the professor approves, the student sees Approved', async
   const sheet = await chooseFirstFreeTime(student, /^Book with/); // steps 2-3: day, time
   await sheet.getByRole('button', { name: 'Advising' }).click(); // optional
   await shoot(student, 'en-2-booking-sheet');
-  // The length starts at the professor's usual 15 minutes (any 5-minute step is allowed).
-  await expect(sheet.getByText(/^15 min, until \d{1,2}:\d\d [AP]M$/)).toBeVisible();
+  // The end starts 15 minutes after the start (any 5-minute step is allowed).
+  await expect(sheet.getByText('15 minutes', { exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: /^Book \d{1,2}:\d\d [AP]M, 15 min$/ }).click(); // step 4
   await expect(student.getByText(/^Booked with Dr\. Noura Al-Harbi, /)).toBeVisible();
   await shoot(student, 'en-3-booked');

@@ -107,12 +107,16 @@ test('a schedule block is edited with the time picker, and another deleted', asy
   await noura.getByRole('tab', { name: 'Schedule' }).click();
   await noura.getByRole('button', { name: /^10:00 AM–12:00 PM, Office hours, / }).click();
   const sheet = noura.getByRole('dialog', { name: 'Edit block' });
-  // 10:00 AM for 2 hours; the length menu makes it end at 11:30 AM.
-  await sheet.getByRole('button', { name: /^Length, / }).click();
-  await noura
-    .getByRole('radio', { name: '1 hour 30 minutes, until 11:30 AM', exact: true })
+  // 10:00 AM to 12:00 PM; the end wheels (2026-12-12) make it end at 11:30 AM.
+  await sheet
+    .getByRole('radiogroup', { name: 'End hour' })
+    .getByRole('radio', { name: '11 AM', exact: true })
     .click();
-  await expect(sheet.getByText('1 hour 30 minutes, until 11:30 AM', { exact: true })).toBeVisible();
+  await sheet
+    .getByRole('radiogroup', { name: 'End minutes' })
+    .getByRole('radio', { name: '11:30 AM', exact: true })
+    .click();
+  await expect(sheet.getByText('1 hour 30 minutes', { exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: 'Save block', exact: true }).click();
   await expect(noura.getByText('Schedule saved', { exact: true })).toBeVisible();
   expect(sql('SELECT end_time FROM schedule_blocks WHERE block_id = 2')).toBe('11:30:00');
@@ -189,13 +193,20 @@ test('a cancellation frees time and the next student moves earlier in one tap', 
   const sheet = lama.getByRole('dialog', { name: /^Book with/ });
   // The calendar (2026-11-11): this week and next, Sunday to Thursday.
   await sheet.getByRole('radio', { name: 'Sunday 11 October', exact: true }).click();
-  // The start wheels (2026-11-18): the hour, then the minutes.
-  await sheet.getByRole('radio', { name: '10 AM', exact: true }).click();
-  await sheet.getByRole('radio', { name: '10:00 AM', exact: true }).click();
-  await expect(sheet.getByText('Starts at 10:00 AM', { exact: true })).toBeVisible();
-  await sheet.getByRole('button', { name: 'Change length', exact: true }).click();
-  await sheet.getByRole('button', { name: '30 minutes', exact: true }).click();
-  await expect(sheet.getByText('30 min, until 10:30 AM', { exact: true })).toBeVisible();
+  // The start wheels (2026-11-18): the hour, then the minutes; then the end (2026-12-12).
+  await sheet
+    .getByRole('radiogroup', { name: 'Start hour' })
+    .getByRole('radio', { name: '10 AM', exact: true })
+    .click();
+  await sheet
+    .getByRole('radiogroup', { name: 'Start minutes' })
+    .getByRole('radio', { name: '10:00 AM', exact: true })
+    .click();
+  await sheet
+    .getByRole('radiogroup', { name: 'End minutes' })
+    .getByRole('radio', { name: '10:30 AM', exact: true })
+    .click();
+  await expect(sheet.getByText('30 minutes', { exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: 'Book 10:00 AM, 30 min', exact: true }).click();
   await expect(lama.getByText(/^Booked with Dr\. Noura Al-Harbi, /)).toBeVisible();
   expect(

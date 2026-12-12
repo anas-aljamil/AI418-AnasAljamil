@@ -1,11 +1,10 @@
 /**
- * A weekly time range on the 15-minute grid, picked as a start and a length. The start is two
- * scroll wheels, hours and minutes, like the phone's alarm (owner request 2026-12-09, with a
- * screenshot of the old start menu's grid of chips; components/TimeWheel.tsx): the hour wheel
- * carries its period ("9 AM", "9 ص") and the minute wheel has :00, :15, :30 and :45. The length
- * is a menu that lists every length that fits, each with its end ("1 hour 30 minutes, until
- * 9:30 AM"). The end follows from the two, so a range can never end before it starts.
- * (2026-11-11 to 2026-12-09 the start was a menu too; before that, rows of chips.)
+ * A weekly time range on the 15-minute grid, picked as a start and an end, each on an hour
+ * wheel and a minute wheel, side by side under "Starts" and "Ends" (owner choice 2026-12-12,
+ * option C of the time picker designs, components/TimeWheel.tsx). The end wheel lists only
+ * ends after the start, so a range can never end before it starts; moving the start keeps the
+ * length. The length is shown under the wheels. (2026-12-09 to 2026-12-12 the end was a menu
+ * of lengths, "1 hour 30 minutes, until 9:30 AM"; before that, menus and rows of chips.)
  *
  * Values stay "HH:MM" on the 24-hour clock, as the API stores them.
  * - Same-day ranges (timetable, booking times) offer starts from 7 AM to 9:45 PM and end by
@@ -14,14 +13,21 @@
  *   a whole day, which is stored as an end equal to the start.
  */
 import { StyleSheet, View } from 'react-native';
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import { clockText, durationText, hourText, minutesOfDay, timeOfDay } from '@/lib/format';
 import { space } from '@/theme/tokens';
-import { MenuPicker } from './MenuPicker';
 import { Text } from './Text';
-import { Wheel, WheelFrame, useWheelSize, type WheelItem } from './TimeWheel';
+import {
+  EndWheel,
+  Wheel,
+  WheelFrame,
+  WheelGroup,
+  WheelPair,
+  endText,
+  useWheelSize,
+  type WheelItem,
+} from './TimeWheel';
 
 const STEP = 15;
 const DAY = 24 * 60;
@@ -47,15 +53,6 @@ export function rangeLength({ start_time, end_time }: TimeRange, overnight: bool
   const length = minutesOfDay(end_time) - minutesOfDay(start_time);
   if (overnight) return length > 0 ? length : length + DAY;
   return Math.max(STEP, length);
-}
-
-/** "2 hours, until 12:00 PM", "12 hours, until 8:00 AM the next day" or "All day". */
-export function lengthText(start: number, length: number, t: TFunction): string {
-  if (length === DAY) return t('schedule.whole_day');
-  return t(start + length > DAY ? 'time_picker.until_next_day' : 'time_picker.until', {
-    length: durationText(length, t),
-    end: clockText(timeOfDay(start + length), t),
-  });
 }
 
 export function TimeRangePicker({ value, onChange, overnight = false }: TimeRangePickerProps) {
@@ -96,53 +93,50 @@ export function TimeRangePicker({ value, onChange, overnight = false }: TimeRang
     if (next !== undefined) set(next, length);
   };
 
-  const lengths: number[] = [];
-  for (let option = STEP; option <= maxLength(start); option += STEP) lengths.push(option);
+  const ends: number[] = [];
+  for (let end = start + STEP; end <= start + maxLength(start); end += STEP) ends.push(end);
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.start}>
-        <Text variant="label" weight="semibold">
-          {t('schedule.start')}
-          {'  '}
-          <Text variant="label" color="muted">
-            {clockText(value.start_time, t)}
-          </Text>
-        </Text>
-        <WheelFrame row={row} rows={rows}>
-          <Wheel
-            label={t('booking.wheel_hour')}
-            items={hours}
-            selected={String(hourOf(start))}
-            onSelect={chooseHour}
-            row={row}
-            rows={rows}
+      <WheelPair>
+        <WheelGroup title={t('time_picker.starts')} value={clockText(value.start_time, t)}>
+          <WheelFrame row={row} rows={rows} compact>
+            <Wheel
+              label={t('time_picker.start_hour')}
+              items={hours}
+              selected={String(hourOf(start))}
+              onSelect={chooseHour}
+              row={row}
+              rows={rows}
+              compact
+            />
+            <Wheel
+              label={t('time_picker.start_minutes')}
+              items={minutes}
+              selected={String(start)}
+              onSelect={(key) => set(Number(key), length)}
+              row={row}
+              rows={rows}
+              compact
+            />
+          </WheelFrame>
+        </WheelGroup>
+        <WheelGroup title={t('time_picker.ends')} value={endText(start + length, t)}>
+          <EndWheel
+            ends={ends}
+            value={start + length}
+            onChange={(end) => set(start, end - start)}
           />
-          <Wheel
-            label={t('booking.wheel_minutes')}
-            items={minutes}
-            selected={String(start)}
-            onSelect={(key) => set(Number(key), length)}
-            row={row}
-            rows={rows}
-          />
-        </WheelFrame>
-      </View>
-      <MenuPicker
-        label={t('time_picker.length')}
-        value={String(length)}
-        onChange={(chosen) => set(start, Number(chosen))}
-        placeholder={lengthText(start, length, t)}
-        options={lengths.map((option) => ({
-          value: String(option),
-          label: lengthText(start, option, t),
-        }))}
-      />
+        </WheelGroup>
+      </WheelPair>
+      <Text weight="medium" color="muted" style={styles.length}>
+        {length === DAY ? t('schedule.whole_day') : durationText(length, t)}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: space.md },
-  start: { gap: space.xs },
+  wrap: { gap: space.sm },
+  length: { textAlign: 'center' },
 });

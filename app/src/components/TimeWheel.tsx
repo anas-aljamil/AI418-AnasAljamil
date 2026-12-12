@@ -13,6 +13,12 @@
  * Wheel, WheelFrame and useWheelSize are shared: the schedule editor's start uses the same
  * wheels on the 15-minute grid (components/TimeRangePicker.tsx, 2026-12-09).
  *
+ * Start and end wheels (owner choice 2026-12-12, option C of the time picker designs): every
+ * range is picked as a start and an end, each on its own pair of wheels (EndWheel), side by
+ * side under "Starts" and "Ends" (WheelPair, WheelGroup), stacked when they do not fit. The
+ * end wheel lists only ends after the start, so a range can never end before it starts;
+ * moving the start keeps the length.
+ *
  * Snapping: Android and iOS snap natively (snapToInterval); the browser build snaps with CSS
  * scroll snapping, which react-native-web does not map from snapToInterval. Either way the row
  * is read once scrolling has stopped.
@@ -29,10 +35,11 @@ import {
   type ScrollViewInstance,
   type ViewStyle,
 } from 'react-native';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import type { Slot } from '@/api/types';
-import { clockText, hourText } from '@/lib/format';
+import { clockText, hourText, timeOfDay } from '@/lib/format';
 import { useTextFactor } from '@/settings/SettingsProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radii, space, touchTarget } from '@/theme/tokens';
@@ -55,6 +62,8 @@ interface WheelProps {
   onSelect: (key: string) => void;
   row: number;
   rows: number;
+  /** Narrower rows and smaller text, for two pairs of wheels side by side. */
+  compact?: boolean;
 }
 
 /** The nearest row from `from` that can be chosen, looking both ways; null when none. */
@@ -67,11 +76,16 @@ function nearestFree(items: WheelItem[], from: number): number | null {
   return null;
 }
 
-// CSS scroll snapping for the browser build (not in React Native's style types).
-const webSnap = Platform.select({ web: { scrollSnapType: 'y mandatory' } as unknown as ViewStyle });
+// CSS scroll snapping for the browser build (not in React Native's style types). Scroll
+// anchoring is off: when rows above the chosen one go (the end wheel after a later start), the
+// browser would slide the wheel up to keep the rows in view, and the wheel would read that as a
+// choice (2:00 PM became 1:45 PM, found by e2e/p5.spec.ts on 2026-12-12).
+const webSnap = Platform.select({
+  web: { scrollSnapType: 'y mandatory', overflowAnchor: 'none' } as unknown as ViewStyle,
+});
 const webSnapItem = Platform.select({ web: { scrollSnapAlign: 'center' } as unknown as ViewStyle });
 
-export function Wheel({ label, items, selected, onSelect, row, rows }: WheelProps) {
+export function Wheel({ label, items, selected, onSelect, row, rows, compact }: WheelProps) {
   const scroller = useRef<ScrollViewInstance>(null);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Where the wheel was last put or left, so a scroll the code made is not read as a choice.
@@ -114,7 +128,7 @@ export function Wheel({ label, items, selected, onSelect, row, rows }: WheelProp
 
   const padding = row * Math.floor(rows / 2);
   return (
-    <View role="radiogroup" aria-label={label} style={styles.wheel}>
+    <View role="radiogroup" aria-label={label} style={compact ? styles.compactWheel : styles.wheel}>
       <ScrollView
         ref={scroller}
         style={[{ height: row * rows }, webSnap]}
@@ -138,10 +152,15 @@ export function Wheel({ label, items, selected, onSelect, row, rows }: WheelProp
               onPress={() => {
                 if (!item.disabled) onSelect(item.key);
               }}
-              style={[styles.item, { height: row }, webSnapItem]}
+              style={[
+                styles.item,
+                compact ? styles.compactItem : null,
+                { height: row },
+                webSnapItem,
+              ]}
             >
               <Text
-                variant="title"
+                variant={compact ? 'body' : 'title'}
                 weight={chosen ? 'semibold' : 'regular'}
                 color={chosen && !item.disabled ? 'text' : 'muted'}
                 style={item.disabled ? styles.unavailable : null}
@@ -162,6 +181,7 @@ interface TimeWheelProps {
   /** The chosen start (starts_at), or null. */
   value: string | null;
   onChange: (startsAt: string) => void;
+  compact?: boolean;
 }
 
 /** A wheel row's height and how many rows show: rows grow with the text, 3 at very large text. */
@@ -174,10 +194,12 @@ export function useWheelSize(): { row: number; rows: number } {
 export function WheelFrame({
   row,
   rows,
+  compact,
   children,
 }: {
   row: number;
   rows: number;
+  compact?: boolean;
   children: React.ReactNode;
 }) {
   const { colors } = useTheme();
@@ -195,12 +217,12 @@ export function WheelFrame({
           },
         ]}
       />
-      <View style={styles.wheels}>{children}</View>
+      <View style={[styles.wheels, compact ? styles.compactWheels : null]}>{children}</View>
     </View>
   );
 }
 
-export function TimeWheel({ slots, value, onChange }: TimeWheelProps) {
+export function TimeWheel({ slots, value, onChange, compact }: TimeWheelProps) {
   const { t } = useTranslation();
   const { row, rows } = useWheelSize();
 
@@ -259,26 +281,151 @@ export function TimeWheel({ slots, value, onChange }: TimeWheelProps) {
   };
 
   return (
-    <WheelFrame row={row} rows={rows}>
+    <WheelFrame row={row} rows={rows} compact={compact}>
       <Wheel
-        label={t('booking.wheel_hour')}
+        label={t(compact ? 'time_picker.start_hour' : 'booking.wheel_hour')}
         items={hours}
         selected={currentHour}
         onSelect={chooseHour}
         row={row}
         rows={rows}
+        compact={compact}
       />
       <Wheel
-        label={t('booking.wheel_minutes')}
+        label={t(compact ? 'time_picker.start_minutes' : 'booking.wheel_minutes')}
         items={minutes}
         selected={chosen?.starts_at ?? null}
         onSelect={onChange}
         row={row}
         rows={rows}
+        compact={compact}
       />
     </WheelFrame>
   );
 }
+
+const DAY = 24 * 60;
+/** An end's hour, counting on past midnight (25 is 1 AM the next day): one row per hour. */
+const endHour = (end: number) => Math.floor(end / 60);
+
+/** "10:30 AM", or "2:00 AM the next day" for an end past midnight (minutes from the start's day). */
+export function endText(end: number, t: TFunction): string {
+  const time = clockText(timeOfDay(end), t);
+  return end >= DAY ? t('time_picker.next_day', { time }) : time;
+}
+
+interface EndWheelProps {
+  /** Every end that may be chosen, in minutes from the start day's midnight, ascending. */
+  ends: number[];
+  /** The chosen end, one of `ends`. */
+  value: number;
+  onChange: (end: number) => void;
+}
+
+/**
+ * The end of a range on an hour wheel and a minute wheel, compact, beside the start's wheels.
+ * Only ends after the start are listed; past midnight (closed message hours) the rows are the
+ * next day's, which their names say.
+ */
+export function EndWheel({ ends, value, onChange }: EndWheelProps) {
+  const { t } = useTranslation();
+  const { row, rows } = useWheelSize();
+  const current = endHour(value);
+
+  const hours = useMemo<WheelItem[]>(
+    () =>
+      [...new Set(ends.map(endHour))].map((hour) => {
+        const text = hourText(hour % 24, t);
+        return {
+          key: String(hour),
+          label: text,
+          accessibilityLabel: hour >= 24 ? t('time_picker.next_day', { time: text }) : text,
+          disabled: false,
+        };
+      }),
+    [ends, t],
+  );
+  const minutes = useMemo<WheelItem[]>(
+    () =>
+      ends
+        .filter((end) => endHour(end) === current)
+        .map((end) => ({
+          key: String(end),
+          label: String(end % 60).padStart(2, '0'),
+          accessibilityLabel: endText(end, t),
+          disabled: false,
+        })),
+    [ends, current, t],
+  );
+
+  // Another hour keeps the minutes when that end exists, else takes the nearest one in it.
+  const chooseHour = (key: string) => {
+    const inHour = ends.filter((end) => endHour(end) === Number(key));
+    const next = inHour.find((end) => end % 60 === value % 60) ?? inHour[inHour.length - 1];
+    if (next !== undefined) onChange(next);
+  };
+
+  return (
+    <WheelFrame row={row} rows={rows} compact>
+      <Wheel
+        label={t('time_picker.end_hour')}
+        items={hours}
+        selected={String(current)}
+        onSelect={chooseHour}
+        row={row}
+        rows={rows}
+        compact
+      />
+      <Wheel
+        label={t('time_picker.end_minutes')}
+        items={minutes}
+        selected={String(value)}
+        onSelect={(key) => onChange(Number(key))}
+        row={row}
+        rows={rows}
+        compact
+      />
+    </WheelFrame>
+  );
+}
+
+/** One side of a range: its name and chosen time over its wheels ("Starts" / "10:00 AM"). */
+export function WheelGroup({
+  title,
+  value,
+  children,
+}: {
+  title: string;
+  /** The chosen time; left out while there is none. */
+  value?: string;
+  children: React.ReactNode;
+}) {
+  const factor = useTextFactor();
+  return (
+    // Wide enough for two compact wheels; narrower than that, the two groups stack.
+    <View style={[styles.group, { minWidth: Math.round(COMPACT_WHEEL * 2 * factor) }]}>
+      <View>
+        <Text variant="caption" color="muted">
+          {title}
+        </Text>
+        {value ? (
+          <Text variant="title" accessibilityLiveRegion="polite">
+            {value}
+          </Text>
+        ) : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** The start and end groups side by side, wrapping onto two rows when they do not fit. */
+export function WheelPair({ children }: { children: React.ReactNode }) {
+  return <View style={styles.pair}>{children}</View>;
+}
+
+/** A compact wheel's width at the normal text size: "10 AM" and some room. */
+const COMPACT_WHEEL = 64;
 
 const styles = StyleSheet.create({
   frame: { justifyContent: 'center' },
@@ -290,7 +437,13 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   wheels: { flexDirection: 'row', justifyContent: 'center', gap: space.xl },
+  compactWheels: { gap: space.xxs },
   wheel: { flexGrow: 0, minWidth: touchTarget * 2 },
+  compactWheel: { flex: 1 },
   item: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm },
+  compactItem: { paddingHorizontal: space.xxs },
+  // Bottom-aligned, so the wheels line up when one side's time takes two lines.
+  pair: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: space.md },
+  group: { flexGrow: 1, flexBasis: 0, gap: space.xs },
   unavailable: { textDecorationLine: 'line-through' },
 });
