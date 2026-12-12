@@ -154,7 +154,9 @@ test('the booked moment shows the new ticket and goes to Appointments (U3)', asy
     const days = sheet.locator('[role="radiogroup"] [role="radio"]:not([aria-disabled="true"])');
     await expect(days.first()).toBeVisible();
     await days.first().click();
-    await expect(sheet.getByText(/^(Starts at |يبدأ الساعة )/)).toBeVisible();
+    await expect(
+      sheet.getByRole('radiogroup', { name: /^(End minutes|دقائق النهاية)$/ }),
+    ).toBeVisible();
     await sheet.getByRole('button', { name: /^(Book|احجز) / }).click();
     const booked = language === 'en' ? /^Booked with Prof\. Khalid/ : /^تم الحجز مع/;
     await expect(page.getByText(booked)).toBeVisible();

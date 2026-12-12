@@ -1,11 +1,13 @@
 /**
  * Booking (DESIGN.md 7.5): a bottom sheet with a calendar of this week and next (Sunday to
  * Thursday, owner request 2026-11-11; days without a booking time are dimmed), the free
- * stretches of that day, a start on any 5-minute step (an hour wheel and a minute wheel like
- * the phone's alarm, owner request 2026-11-18, replacing the menu of 2026-11-11; the day's
- * first free start is chosen to begin with), an optional length (15 minutes unless the
- * student opens "Change length": a stepper and one-tap lengths in 5-minute steps, never past
- * the next booking or the end of the booking time), optional topic and note, a summary, then
+ * stretches of that day, a start and an end on any 5-minute step, each on an hour wheel and a
+ * minute wheel like the phone's alarm, side by side (owner choice 2026-12-12, option C of the
+ * time picker designs; the start wheels since 2026-11-18, before that a menu). The day's first
+ * free start is chosen to begin with, ending 15 minutes later; the end wheel lists only ends
+ * before the next booking or the end of the booking time, and moving the start keeps the
+ * length. (2026-11-18 to 2026-12-12 the length was folded behind "Change length": a stepper
+ * and one-tap lengths.) Then optional topic and note, a summary, then
  * the one orchestrated moment: the door opens, a check appears, "Booked with Dr. X, Sunday
  * 10:30", and a success haptic.
  *
@@ -39,18 +41,17 @@ import { Chip } from '@/components/Chip';
 import { TallDoor } from '@/components/TallDoor';
 import { NextAppointmentCard } from '@/features/home/HomeParts';
 import { SkeletonRow } from '@/components/Placeholders';
-import { StepButton } from '@/components/StepButton';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
-import { TimeWheel } from '@/components/TimeWheel';
+import { EndWheel, TimeWheel, WheelGroup, WheelPair, endText } from '@/components/TimeWheel';
 import { insetEnd } from '@/lib/direction';
 import { errorKey } from '@/lib/errors';
 import { todayKey } from '@/lib/dates';
-import { addMinutes, bookingDays, clockText, whenText } from '@/lib/format';
+import { bookingDays, clockText, durationText, minutesOfDay, whenText } from '@/lib/format';
 import { officeText, professorName } from '@/lib/names';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space, type Language } from '@/theme/tokens';
-import { fitLength, freeWindows, QUICK_LENGTHS, STEP } from './times';
+import { fitLength, freeWindows, STEP } from './times';
 
 /** The ticket arrives once the door has swung open (TallDoor's doorOpen duration). */
 const TICKET_DELAY = 420;
@@ -81,10 +82,8 @@ export function BookingSheet({ professor, visible, onClose, initialDay }: Bookin
   );
   // The start the student turned the wheel to; until then the day's first free start.
   const [picked, setPicked] = useState<Slot | null>(null);
-  // The length the student chose; until then the professor's usual length (both fitted).
+  // The length the end wheel gives (end minus start); until then the usual length (both fitted).
   const [length, setLength] = useState<number | null>(null);
-  // Length is optional: its controls stay folded until the student asks to change it.
-  const [lengthOpen, setLengthOpen] = useState(false);
   const [topic, setTopic] = useState<Topic | null>(null);
   const [note, setNote] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -99,7 +98,6 @@ export function BookingSheet({ professor, visible, onClose, initialDay }: Bookin
       setBooked(null);
       setPicked(null);
       setLength(null);
-      setLengthOpen(false);
       setTopic(null);
       setNote('');
     }
@@ -120,6 +118,12 @@ export function BookingSheet({ professor, visible, onClose, initialDay }: Bookin
   const windows = freeWindows(daySlots);
   const usual = slots.data?.default_minutes ?? DEFAULT_MINUTES;
   const minutes = slot ? fitLength(length ?? usual, slot.max_minutes) : 0;
+  // Ends after the start, every 5 minutes up to the longest free length, in minutes of the day.
+  const startMinute = slot ? minutesOfDay(slot.local_time) : 0;
+  const ends: number[] = [];
+  if (slot)
+    for (let end = startMinute + STEP; end <= startMinute + slot.max_minutes; end += STEP)
+      ends.push(end);
   const listSeparator = language === 'ar' ? '، ' : ', ';
   const chooseSlot = (startsAt: string) => {
     const option = daySlots.find((s) => s.starts_at === startsAt && s.available);
@@ -213,93 +217,40 @@ export function BookingSheet({ professor, visible, onClose, initialDay }: Bookin
                     })
                   : t('booking.no_free')}
               </Text>
-              <TimeWheel slots={daySlots} value={slot?.starts_at ?? null} onChange={chooseSlot} />
+              <WheelPair>
+                <WheelGroup
+                  title={t('time_picker.starts')}
+                  value={slot ? clockText(slot.local_time, t) : undefined}
+                >
+                  <TimeWheel
+                    slots={daySlots}
+                    value={slot?.starts_at ?? null}
+                    onChange={chooseSlot}
+                    compact
+                  />
+                </WheelGroup>
+                {slot ? (
+                  <WheelGroup
+                    title={t('time_picker.ends')}
+                    value={endText(startMinute + minutes, t)}
+                  >
+                    <EndWheel
+                      ends={ends}
+                      value={startMinute + minutes}
+                      onChange={(end) => setLength(end - startMinute)}
+                    />
+                  </WheelGroup>
+                ) : null}
+              </WheelPair>
               {slot ? (
-                <Text weight="semibold" accessibilityLiveRegion="polite" style={styles.center}>
-                  {t('booking.start_chosen', { time: clockText(slot.local_time, t) })}
+                <Text weight="medium" color="muted" style={styles.center}>
+                  {durationText(minutes, t)}
                 </Text>
               ) : null}
             </>
           ) : (
             <Text color="muted">{t('booking.no_times')}</Text>
           )}
-
-          {slot ? (
-            <>
-              <Text variant="label" role="heading">
-                {t('booking.length')}
-              </Text>
-              {lengthOpen ? (
-                <>
-                  <View style={styles.stepper}>
-                    <StepButton
-                      label={t('booking.shorter')}
-                      disabled={minutes <= STEP}
-                      onPress={() => setLength(minutes - STEP)}
-                      icon="minus"
-                    />
-                    <Text
-                      weight="semibold"
-                      style={[styles.grow, styles.center]}
-                      accessibilityLiveRegion="polite"
-                    >
-                      {t('booking.length_value', {
-                        minutes,
-                        end: clockText(addMinutes(slot.local_time, minutes), t),
-                      })}
-                    </Text>
-                    <StepButton
-                      label={t('booking.longer')}
-                      disabled={minutes >= slot.max_minutes}
-                      onPress={() => setLength(minutes + STEP)}
-                      icon="plus"
-                    />
-                  </View>
-                  <View style={styles.wrap}>
-                    {QUICK_LENGTHS.filter((option) => option <= slot.max_minutes).map((option) => (
-                      <Chip
-                        key={option}
-                        label={t('booking.minutes_chip', { minutes: option })}
-                        accessibilityLabel={t('booking.minutes_long', { minutes: option })}
-                        selected={minutes === option}
-                        onPress={() => setLength(option)}
-                      />
-                    ))}
-                  </View>
-                  <Text variant="caption" color="muted">
-                    {t('booking.length_max', {
-                      minutes: slot.max_minutes,
-                      time: clockText(slot.local_time, t),
-                    })}
-                  </Text>
-                </>
-              ) : (
-                <View style={styles.stepper}>
-                  <View style={styles.grow}>
-                    <Text weight="semibold" accessibilityLiveRegion="polite">
-                      {t('booking.length_value', {
-                        minutes,
-                        end: clockText(addMinutes(slot.local_time, minutes), t),
-                      })}
-                    </Text>
-                    <Text variant="caption" color="muted">
-                      {minutes === usual
-                        ? t('booking.usual_length')
-                        : t('booking.length_max', {
-                            minutes: slot.max_minutes,
-                            time: clockText(slot.local_time, t),
-                          })}
-                    </Text>
-                  </View>
-                  <Button
-                    variant="quiet"
-                    label={t('booking.change_length')}
-                    onPress={() => setLengthOpen(true)}
-                  />
-                </View>
-              )}
-            </>
-          ) : null}
 
           <Text variant="label" role="heading">
             {t('booking.topic')}
@@ -438,6 +389,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   center: { textAlign: 'center' },
-  grow: { flex: 1 },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

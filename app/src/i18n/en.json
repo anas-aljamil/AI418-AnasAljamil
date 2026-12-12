@@ -474,23 +474,13 @@
     "option_taken": "{{time}}, booked",
     "option_past": "{{time}}, already passed",
     "start": "Start",
-    "length": "Length (optional)",
-    "change_length": "Change length",
-    "usual_length": "The suggested length",
     "free": "Free: {{windows}}",
     "window": "{{start}}–{{end}}",
     "no_free": "Nothing free on this day. Choose another day.",
-    "length_value": "{{minutes}} min, until {{end}}",
-    "length_max": "Up to {{minutes}} min from {{time}}",
-    "shorter": "5 minutes shorter",
-    "longer": "5 minutes longer",
-    "minutes_chip": "{{minutes}} min",
     "choose_start": "Choose a start time",
-    "minutes_long": "{{minutes}} minutes",
     "wheel_hour": "Hour",
     "wheel_minutes": "Minutes",
     "hour_full": "{{hour}}, fully booked",
-    "start_chosen": "Starts at {{time}}",
     "option_short": "{{time}}, too short",
     "your_appointment": "Your appointment",
     "see_appointments": "See my appointments"
@@ -632,7 +622,6 @@
     "days_missing": "Choose at least one day.",
     "day_failed": "Not saved for {{day}}: {{reason}}",
     "saved_for": "Saved for {{days}}",
-    "start": "Start",
     "label": "Label (optional)",
     "label_helper": "For example a course code",
     "save": "Save block",
@@ -886,9 +875,13 @@
     "professor_in": "{{name}} is in their office now"
   },
   "time_picker": {
-    "length": "Length",
-    "until": "{{length}}, until {{end}}",
-    "until_next_day": "{{length}}, until {{end}} the next day"
+    "starts": "Starts",
+    "ends": "Ends",
+    "start_hour": "Start hour",
+    "start_minutes": "Start minutes",
+    "end_hour": "End hour",
+    "end_minutes": "End minutes",
+    "next_day": "{{time}} the next day"
   },
   "duration": {
     "minutes_one": "1 minute",

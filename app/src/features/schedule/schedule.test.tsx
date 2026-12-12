@@ -1,9 +1,9 @@
 /**
  * Booking times and closed message hours (owner decisions 2026-11-07): how a range reads
  * (overnight, until midnight, all day), what holds now, and the sheets that add one: several
- * days at once, a start and a length, each from a menu (2026-11-11).
+ * days at once, a start and an end, each on an hour wheel and a minute wheel (2026-12-12).
  */
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import { ApiError, api } from '@/api/client';
 import { renderWithProviders } from '@/test-utils';
@@ -27,11 +27,16 @@ async function choose(field: string, option: string) {
   await fireEvent.press(screen.getByRole('radio', { name: option }));
 }
 
-/** Picks a start on the two wheels (2026-12-09): the hour, then the minutes (a radio each). */
-async function chooseStart(hour: string, time: string) {
-  await fireEvent.press(await screen.findByRole('radio', { name: hour }));
-  await fireEvent.press(screen.getByRole('radio', { name: time }));
+/** One wheel, by its name ("Start hour", "End minutes"), to find its rows in. */
+const wheel = async (name: string) => within(await screen.findByLabelText(name));
+
+/** Picks a time on a pair of wheels: the hour, then the minutes (a radio each). */
+async function turn(side: 'Start' | 'End', hour: string, time: string) {
+  await fireEvent.press((await wheel(`${side} hour`)).getByRole('radio', { name: hour }));
+  await fireEvent.press((await wheel(`${side} minutes`)).getByRole('radio', { name: time }));
 }
+const chooseStart = (hour: string, time: string) => turn('Start', hour, time);
+const chooseEnd = (hour: string, time: string) => turn('End', hour, time);
 
 /**
  * Picks a date on the calendar, which opens on today's month and shows one month at a time:
@@ -74,7 +79,8 @@ it('adds one booking time to the whole working week in a few taps', async () => 
   await fireEvent.press(await screen.findByText('Add booking time'));
   await fireEvent.press(await screen.findByText('Sunday to Thursday'));
   await chooseStart('9 AM', '9:00 AM');
-  await choose('Length', '2 hours, until 11:00 AM');
+  await chooseEnd('11 AM', '11:00 AM');
+  expect(screen.getByText('2 hours')).toBeTruthy();
   expect(screen.getByText('Sunday to Thursday, 9:00 AM–11:00 AM')).toBeTruthy();
   await fireEvent.press(screen.getByText('Save booking time'));
   await waitFor(() => expect(posts('/me/booking-periods')).toHaveLength(5));
@@ -89,19 +95,23 @@ it('adds one booking time to the whole working week in a few taps', async () => 
   );
 });
 
-it('keeps the start and moves the end when the length changes, never past the day', async () => {
+it('keeps the length when the start moves, and ends never past the day', async () => {
   mockApi.mockResolvedValue(page([]));
   await renderWithProviders(<WeeklyRanges kind="booking-periods" />);
   await fireEvent.press(await screen.findByText('Add booking time'));
-  // The default is 10:00 AM for an hour; 1 hour 15 minutes ends at 11:15 AM.
-  await choose('Length', '1 hour 15 minutes, until 11:15 AM');
-  // A start at 9 PM keeps the length; nothing longer than 2 hours 45 minutes fits the day.
+  // The default is 10:00 AM for an hour; an end at 11:15 AM makes it 1 hour 15 minutes.
+  await chooseEnd('11 AM', '11:15 AM');
+  expect(screen.getByText('1 hour 15 minutes')).toBeTruthy();
+  // A start at 9 PM keeps the length, so it ends at 10:15 PM.
   await chooseStart('9 PM', '9:00 PM');
-  await fireEvent.press(
-    screen.getByRole('button', { name: 'Length, 1 hour 15 minutes, until 10:15 PM' }),
-  );
-  expect(screen.getByRole('radio', { name: '2 hours 45 minutes, until 11:45 PM' })).toBeTruthy();
-  expect(screen.queryByRole('radio', { name: /^3 hours/ })).toBeNull();
+  expect(screen.getByText('1 hour 15 minutes')).toBeTruthy();
+  expect((await wheel('End minutes')).getByRole('radio', { name: '10:15 PM' })).toBeChecked();
+  // The last end is 11:45 PM; the end wheel has no midnight.
+  const hours = await wheel('End hour');
+  expect(hours.getByRole('radio', { name: '11 PM' })).toBeTruthy();
+  expect(hours.queryByRole('radio', { name: '12 AM' })).toBeNull();
+  await chooseEnd('11 PM', '11:45 PM');
+  expect(screen.getByText('2 hours 45 minutes')).toBeTruthy();
 });
 
 it('says which day failed, saves the others and keeps only the failed day', async () => {
@@ -148,7 +158,8 @@ it('saves overnight closed hours, which may end before they start', async () => 
   expect(await screen.findByText('All day')).toBeTruthy(); // Saturday, a day off
   await fireEvent.press(screen.getByText('Add closed hours'));
   expect(await screen.findByText('Sunday, 8:00 PM to 8:00 AM the next day')).toBeTruthy();
-  expect(screen.getByText('12 hours, until 8:00 AM the next day')).toBeTruthy();
+  expect(screen.getByText('8:00 AM the next day')).toBeTruthy();
+  expect(screen.getByText('12 hours')).toBeTruthy();
   await fireEvent.press(screen.getByText('Save closed hours'));
   await waitFor(() =>
     expect(mockApi).toHaveBeenCalledWith('/me/chat-closed-hours', 'POST', {
@@ -168,7 +179,7 @@ it('closes a whole day as an end equal to the start', async () => {
   await renderWithProviders(<WeeklyRanges kind="chat-closed-hours" />);
   await fireEvent.press(await screen.findByText('Add closed hours'));
   await chooseStart('12 AM', '12:00 AM');
-  await choose('Length', 'All day');
+  await chooseEnd('12 AM the next day', '12:00 AM the next day');
   expect(screen.getByText('Sunday, All day')).toBeTruthy();
   await fireEvent.press(screen.getByText('Save closed hours'));
   await waitFor(() =>

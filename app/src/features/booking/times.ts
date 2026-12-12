@@ -7,8 +7,6 @@ import type { Slot } from '@/api/types';
 import { addMinutes } from '@/lib/format';
 
 export const STEP = 5;
-/** One-tap lengths, shown when they fit. */
-export const QUICK_LENGTHS = [10, 15, 20, 30, 45, 60];
 
 /** The free stretches of the day, "HH:MM" to "HH:MM" (Riyadh), for the summary line. */
 export function freeWindows(slots: Slot[]): { start: string; end: string }[] {
