@@ -106,12 +106,28 @@ it('keeps the length when the start moves, and ends never past the day', async (
   await chooseStart('9 PM', '9:00 PM');
   expect(screen.getByText('1 hour 15 minutes')).toBeTruthy();
   expect((await wheel('End minutes')).getByRole('radio', { name: '10:15 PM' })).toBeChecked();
-  // The last end is 11:45 PM; the end wheel has no midnight.
+  // The last end is 11:55 PM; the end wheel has no midnight.
   const hours = await wheel('End hour');
   expect(hours.getByRole('radio', { name: '11 PM' })).toBeTruthy();
   expect(hours.queryByRole('radio', { name: '12 AM' })).toBeNull();
-  await chooseEnd('11 PM', '11:45 PM');
-  expect(screen.getByText('2 hours 45 minutes')).toBeTruthy();
+  await chooseEnd('11 PM', '11:55 PM');
+  expect(screen.getByText('2 hours 55 minutes')).toBeTruthy();
+});
+
+it('offers every 5 minutes on the minute wheels', async () => {
+  mockApi.mockResolvedValue(page([]));
+  await renderWithProviders(<WeeklyRanges kind="booking-periods" />);
+  await fireEvent.press(await screen.findByText('Add booking time'));
+  // The default starts at 10:00 AM: its hour has twelve starts, 00 to 55.
+  const minutes = (await wheel('Start minutes')).getAllByRole('radio');
+  expect(minutes.map((row) => row.props.accessibilityLabel)).toEqual(
+    [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map(
+      (m) => `10:${String(m).padStart(2, '0')} AM`,
+    ),
+  );
+  await chooseStart('10 AM', '10:05 AM');
+  await chooseEnd('11 AM', '11:50 AM');
+  expect(screen.getByText('1 hour 45 minutes')).toBeTruthy();
 });
 
 it('says which day failed, saves the others and keeps only the failed day', async () => {

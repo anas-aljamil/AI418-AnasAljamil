@@ -103,7 +103,7 @@ erDiagram
         tinyint day_of_week "nullable: 0 Sun - 4 Thu; exactly one of day_of_week, on_date"
         date on_date "nullable: the date of a one-time row"
         date ends_on "nullable: last date of a weekly row"
-        time start_time "Riyadh, 15-min grid"
+        time start_time "Riyadh, 5-min grid"
         time end_time "after start_time"
         varchar label "nullable, e.g. SE 211"
     }
@@ -113,7 +113,7 @@ erDiagram
         tinyint day_of_week "nullable: 0 Sun - 4 Thu; exactly one of day_of_week, on_date"
         date on_date "nullable: the date of a one-time row"
         date ends_on "nullable: last date of a weekly row"
-        time start_time "Riyadh, 15-min grid"
+        time start_time "Riyadh, 5-min grid"
         time end_time "after start_time"
     }
     CHAT_CLOSED_HOURS {
@@ -122,7 +122,7 @@ erDiagram
         tinyint day_of_week "nullable: 0 Sun - 6 Sat; exactly one of day_of_week, on_date"
         date on_date "nullable: the date of a one-time row"
         date ends_on "nullable: last date of a weekly row"
-        time start_time "Riyadh, 15-min grid"
+        time start_time "Riyadh, 5-min grid"
         time end_time "at or before start = next day"
     }
     SKIPPED_DATES {

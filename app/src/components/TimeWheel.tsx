@@ -11,7 +11,8 @@
  * reader or the keyboard picks a row directly instead of having to spin.
  *
  * Wheel, WheelFrame and useWheelSize are shared: the schedule editor's start uses the same
- * wheels on the 15-minute grid (components/TimeRangePicker.tsx, 2026-12-09).
+ * wheels on the 5-minute grid (components/TimeRangePicker.tsx, 2026-12-09; a 15-minute grid
+ * until 2026-12-12).
  *
  * Start and end wheels (owner choice 2026-12-12, option C of the time picker designs): every
  * range is picked as a start and an end, each on its own pair of wheels (EndWheel), side by

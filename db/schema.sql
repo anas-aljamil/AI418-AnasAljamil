@@ -186,7 +186,7 @@ CREATE TABLE professors (
 
 -- schedule_blocks: a professor's timetable. office_hours = In office,
 -- class = In class, meeting = Busy. Each row is weekly (day_of_week, optionally
--- until ends_on) or happens once (on_date). Times are on a 15-minute grid.
+-- until ends_on) or happens once (on_date). Times are on a 5-minute grid (15 minutes until 2026-12-12).
 CREATE TABLE schedule_blocks (
     block_id      INT         NOT NULL AUTO_INCREMENT,
     professor_id  INT         NOT NULL,
@@ -206,8 +206,8 @@ CREATE TABLE schedule_blocks (
     CONSTRAINT ck_schedule_blocks_day   CHECK (day_of_week BETWEEN 0 AND 4),
     CONSTRAINT ck_schedule_blocks_range CHECK (start_time >= '00:00:00' AND end_time < '24:00:00'),
     CONSTRAINT ck_schedule_blocks_order CHECK (start_time < end_time),
-    CONSTRAINT ck_schedule_blocks_grid  CHECK (TIME_TO_SEC(start_time) % 900 = 0
-                                               AND TIME_TO_SEC(end_time) % 900 = 0),
+    CONSTRAINT ck_schedule_blocks_grid  CHECK (TIME_TO_SEC(start_time) % 300 = 0
+                                               AND TIME_TO_SEC(end_time) % 300 = 0),
     CONSTRAINT ck_schedule_blocks_label CHECK (CHAR_LENGTH(label) >= 1),
     CONSTRAINT ck_schedule_blocks_when  CHECK ((day_of_week IS NULL) <> (on_date IS NULL)),
     CONSTRAINT ck_schedule_blocks_ends  CHECK (ends_on IS NULL OR day_of_week IS NOT NULL),
@@ -233,8 +233,8 @@ CREATE TABLE booking_periods (
     CONSTRAINT ck_booking_periods_day   CHECK (day_of_week BETWEEN 0 AND 4),
     CONSTRAINT ck_booking_periods_range CHECK (start_time >= '00:00:00' AND end_time < '24:00:00'),
     CONSTRAINT ck_booking_periods_order CHECK (start_time < end_time),
-    CONSTRAINT ck_booking_periods_grid  CHECK (TIME_TO_SEC(start_time) % 900 = 0
-                                               AND TIME_TO_SEC(end_time) % 900 = 0),
+    CONSTRAINT ck_booking_periods_grid  CHECK (TIME_TO_SEC(start_time) % 300 = 0
+                                               AND TIME_TO_SEC(end_time) % 300 = 0),
     CONSTRAINT ck_booking_periods_when  CHECK ((day_of_week IS NULL) <> (on_date IS NULL)),
     CONSTRAINT ck_booking_periods_ends  CHECK (ends_on IS NULL OR day_of_week IS NOT NULL),
     CONSTRAINT ck_booking_periods_on_date CHECK (on_date IS NULL OR DAYOFWEEK(on_date) BETWEEN 1 AND 5)
@@ -258,8 +258,8 @@ CREATE TABLE chat_closed_hours (
     CONSTRAINT ck_chat_closed_hours_day   CHECK (day_of_week BETWEEN 0 AND 6),
     CONSTRAINT ck_chat_closed_hours_range CHECK (start_time >= '00:00:00' AND start_time < '24:00:00'
                                                  AND end_time >= '00:00:00' AND end_time < '24:00:00'),
-    CONSTRAINT ck_chat_closed_hours_grid  CHECK (TIME_TO_SEC(start_time) % 900 = 0
-                                                 AND TIME_TO_SEC(end_time) % 900 = 0),
+    CONSTRAINT ck_chat_closed_hours_grid  CHECK (TIME_TO_SEC(start_time) % 300 = 0
+                                                 AND TIME_TO_SEC(end_time) % 300 = 0),
     CONSTRAINT ck_chat_closed_hours_when  CHECK ((day_of_week IS NULL) <> (on_date IS NULL)),
     CONSTRAINT ck_chat_closed_hours_ends  CHECK (ends_on IS NULL OR day_of_week IS NOT NULL)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;

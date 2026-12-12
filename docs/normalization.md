@@ -214,7 +214,7 @@ Text length rules use `CHAR_LENGTH` (characters), never `LENGTH` (bytes): an Ara
 
 - **Timestamps:** `DATETIME` in UTC with `DEFAULT (UTC_TIMESTAMP())`. The default is UTC even if a client forgets to set the session time zone (tested with `time_zone = '+03:00'`), and every script and the API also set `time_zone = '+00:00'`.
   - `DATETIME` rather than `TIMESTAMP`: it has no 2038 limit and is never converted by the session time zone.
-- **Schedule times:** `TIME`, with CHECKs for the 15-minute grid and for staying within one day.
+- **Schedule times:** `TIME`, with CHECKs for the 5-minute grid (15 minutes until 2026-12-12) and for staying within one day.
 - **Booleans:** `BOOLEAN` (stored as `TINYINT(1)`), plus `CHECK (x IN (0, 1))`.
 - **Engine:** InnoDB, which is required for foreign keys and transactions.
 
