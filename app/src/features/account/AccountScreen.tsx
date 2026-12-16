@@ -247,20 +247,19 @@ export function AccountScreen() {
             {t('settings.assist')}
           </Text>
           <View style={styles.chips}>
+            {/* Without a recognizer the same setting shows Home's typed question. */}
+            <Chip
+              label={t(canListen ? 'settings.assist_voice' : 'settings.assist_ask')}
+              selected={assist.voice}
+              onPress={() => setAssist({ ...assist, voice: !assist.voice })}
+            />
             {canListen ? (
-              <>
-                <Chip
-                  label={t('settings.assist_voice')}
-                  selected={assist.voice}
-                  onPress={() => setAssist({ ...assist, voice: !assist.voice })}
-                />
-                <Chip
-                  label={t('settings.assist_read_aloud')}
-                  selected={assist.readAloud}
-                  disabled={!assist.voice}
-                  onPress={() => setAssist({ ...assist, readAloud: !assist.readAloud })}
-                />
-              </>
+              <Chip
+                label={t('settings.assist_read_aloud')}
+                selected={assist.readAloud}
+                disabled={!assist.voice}
+                onPress={() => setAssist({ ...assist, readAloud: !assist.readAloud })}
+              />
             ) : null}
             <Chip
               label={t('settings.assist_tips')}

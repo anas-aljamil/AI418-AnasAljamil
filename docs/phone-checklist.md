@@ -136,6 +136,7 @@ Use two phones (or one phone and the web build): `s.almutairi@university.example
 | 73 | Profile photo from the phone | In the phone's browser: Profile, Edit profile, Add a photo; take one with the camera, then pick one from the library | The photo appears round at once on Profile and, for a professor, on their profile band; a sideways phone photo is not stretched | needs a real phone | needs a real phone |
 | 74 | Suggest another time and answer it | As Dr. Noura, Requests, Suggest another time on an approved request; as the student, open the bell, then Appointments | The student's ticket shows the suggestion with Accept and Keep my time; Accept moves the ticket; the professor's bell says so | needs a real phone | needs a real phone |
 | 75 | Forgotten password email | With SMTP set in .env: sign-in, Forgot password?, a real university address; open the email on the phone | The email arrives in the account's language; its link opens Set a new password in the phone's browser; after saving, the old password no longer works | needs a real phone | needs a real phone |
+| 76 | Ask about a professor in Expo Go | As Saad on Home, tap Ask about a professor; tap the keyboard's microphone and say "Is Dr. Huda in?", then Ask; repeat in Arabic | The keyboard opens at once and the sheet stays above it; the answer shows the door, the status, What next? with Pin first; Pin adds her to the corridor | needs a real phone | needs a real phone |
 
 ## Later phases (added when the feature exists)
 

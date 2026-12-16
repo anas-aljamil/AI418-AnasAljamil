@@ -1,8 +1,9 @@
 /**
  * The browser's own speech recognition (Web Speech API: Chrome, Edge, Safari) for the voice
  * layer, and speech synthesis to read an answer aloud. No key, no server of ours: the
- * recognizer belongs to the browser. In Expo Go (no browser) `supported` is false and the
- * microphone button is not shown.
+ * recognizer belongs to the browser. In Expo Go (no browser) and Firefox `supported` is false:
+ * the student types the question instead (or speaks it with the phone keyboard's microphone),
+ * and ask() hands the typed words on as if they had been heard.
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
@@ -126,8 +127,17 @@ export function useSpeech() {
     setState({ phase: 'idle' });
   }, [stop]);
 
+  /** A typed question: the same as one heard, with a single guess. */
+  const ask = useCallback(
+    (text: string) => {
+      stop();
+      setState({ phase: 'heard', transcripts: [text.trim()] });
+    },
+    [stop],
+  );
+
   useEffect(() => stop, [stop]);
-  return { state, start, reset };
+  return { state, start, reset, ask };
 }
 
 /** Read a sentence aloud in the given language, if the browser can; anything said before stops. */
