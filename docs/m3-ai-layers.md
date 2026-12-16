@@ -26,7 +26,7 @@ After two or more Book or Message taps on profiles, the student's more frequent 
 
 ## Layer 2 commands (`commands.ts`)
 
-- Status (the default): "Is Dr. Noura in?", "هل د. نورة موجودة؟". The answer is shown with the door, the status sentence and the office, read aloud, and offers the next step (M3 fix F3, features/voice/nextMove.ts): "Book with …" when the professor is in the office, "Pin …" when not and not yet pinned, each with "Open profile" as a second button; otherwise (already pinned, or Next-step tips off) "Open profile".
+- Status (the default): "Is Dr. Noura in?", "هل د. نورة موجودة؟". The answer is shown with the door, the status sentence and the office, read aloud, and offers the next step (M3 fix F3, features/voice/nextMove.ts): "Book with …" when the professor is in the office, "Pin …" when not and not yet pinned, "Book with …" when not in but already pinned (since 2026-12-16), each with "Open profile" as a second button; with Next-step tips off, "Open profile".
 - Book: "book", "appointment", "احجز", "موعد". Offers "Book with …", which opens the profile with the booking sheet up.
 - Message: "message", "text", "راسل", "رسالة". Offers "Message …", which opens the conversation.
 
