@@ -49,7 +49,9 @@ describe('the next step after "Is Dr. Huda in?"', () => {
     expect(voiceNextMove(huda('away'), true)).toBe('pin');
   });
 
-  it('keeps "Open profile" when she is not in and already pinned', () => {
-    expect(voiceNextMove(huda('away', true), true)).toBe('open');
+  it('suggests booking when she is not in but already pinned', () => {
+    for (const status of ['away', 'in_class', 'busy', 'unknown'] as const) {
+      expect(voiceNextMove(huda(status, true), true)).toBe('book');
+    }
   });
 });
