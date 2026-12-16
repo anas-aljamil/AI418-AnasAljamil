@@ -30,9 +30,9 @@ After two or more Book or Message taps on profiles, the student's more frequent 
 - Book: "book", "appointment", "احجز", "موعد". Offers "Book with …", which opens the profile with the booking sheet up.
 - Message: "message", "text", "راسل", "رسالة". Offers "Message …", which opens the conversation.
 
-The listening language follows the app and can be switched in the sheet. The microphone is hidden where the browser has no recognizer (Firefox, Expo Go on a phone) and when Voice commands are off.
+The listening language follows the app and can be switched in the sheet. Where there is no recognizer (Expo Go on a phone, Firefox) the same button reads "Ask about a professor" and the sheet asks for the question in writing (the phone keyboard's microphone can dictate it); the typed words go through the same rules and give the same answer and next step (2026-12-16). The button is hidden when Voice commands are off.
 
 ## Checks
 
-- Jest: `features/voice/commands.test.ts` (Arabic and English, spelling tolerance, intents, a tie, no match, alternatives), `features/voice/nextMove.test.ts` (the four next-step rules) and `features/adaptive/nextStep.test.ts` (every kind, habits, unsure keeps Message first, impossible moves left out).
+- Jest: `features/voice/commands.test.ts` (Arabic and English, spelling tolerance, intents, a tie, no match, alternatives), `features/voice/nextMove.test.ts` (the four next-step rules), `features/voice/typed.test.tsx` (a typed question, its answer and Pin, and going back with the question kept) and `features/adaptive/nextStep.test.ts` (every kind, habits, unsure keeps Message first, impossible moves left out).
 - By hand, on the public link in Chrome: allow the microphone, say "هل د. نورة موجودة؟", and check the answer, the read-aloud and "Not this professor". Deny the microphone and check the message. Open a professor whose office hours are on but who has not set a status, and check "Not sure" with Message first. Turn both layers off in Profile and check that they disappear.

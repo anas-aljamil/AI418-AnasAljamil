@@ -7,8 +7,13 @@
  * When the app is not sure it says so and lets the student correct it: what it heard is always
  * shown; two professors with the same score give "Which professor did you mean?"; no match gives
  * "Try again" and "Type instead"; a professor it picked can be rejected with "Not this
- * professor". Nothing happens without a tap, so a wrong guess costs one tap. The microphone is
- * hidden where the browser has no recognizer (Firefox, Expo Go) or when voice is off in Settings.
+ * professor". Nothing happens without a tap, so a wrong guess costs one tap. The button is
+ * hidden when voice is off in Settings.
+ *
+ * Without a recognizer (the Expo Go app, Firefox) the same button opens the same panel with a
+ * question field instead of listening (owner request 2026-12-16, "do it in the app"): the student
+ * types "Is Dr. Noura in?" or says it with the phone keyboard's own microphone, and gets the same
+ * answer and "What next?" buttons.
  *
  * Owner requests 2026-12-12: the small microphone in the app bar was easy to miss, so the button
  * is now a large one right under Home's search field: a filled circle with the microphone, "Ask
@@ -29,6 +34,7 @@ import { Chip } from '@/components/Chip';
 import { Door } from '@/components/Door';
 import { statusSentence } from '@/components/StatusLabel';
 import { Text } from '@/components/Text';
+import { TextField } from '@/components/TextField';
 import { useToast } from '@/components/Toast';
 import { recordHabit } from '@/features/adaptive/habits';
 import { errorKey } from '@/lib/errors';
@@ -56,9 +62,10 @@ export function VoiceAssistant({ block = false, onTypeInstead }: VoiceAssistantP
   const [open, setOpen] = useState(false);
   const [listenIn, setListenIn] = useState<Language>(appLanguage);
   const speech = useSpeech();
-  const supported = useSpeechSupported();
+  // No recognizer here: the panel asks for the question in writing instead.
+  const typed = !useSpeechSupported();
 
-  if (!assist.voice || !supported) return null;
+  if (!assist.voice) return null;
 
   const listen = (language: Language = listenIn) => {
     setListenIn(language);
@@ -73,12 +80,12 @@ export function VoiceAssistant({ block = false, onTypeInstead }: VoiceAssistantP
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t('voice.open')}
-        accessibilityHint={t('voice.button_hint')}
+        accessibilityLabel={t(typed ? 'voice.open_typed' : 'voice.open')}
+        accessibilityHint={t(typed ? 'voice.button_hint_typed' : 'voice.button_hint')}
         onPress={() => {
           setOpen(true);
           // Started from the tap itself: browsers ask for the microphone only after a gesture.
-          listen(appLanguage);
+          if (!typed) listen(appLanguage);
         }}
         style={(state) => {
           // `focused` is reported on the web build (keyboard navigation).
@@ -105,16 +112,21 @@ export function VoiceAssistant({ block = false, onTypeInstead }: VoiceAssistantP
         </View>
         <View style={styles.voiceText}>
           <Text weight="semibold" color="primary">
-            {t('voice.open')}
+            {t(typed ? 'voice.open_typed' : 'voice.open')}
           </Text>
           <Text variant="caption" color="muted">
-            {t('voice.button_hint')}
+            {t(typed ? 'voice.button_hint_typed' : 'voice.button_hint')}
           </Text>
         </View>
       </Pressable>
-      <BottomSheet visible={open} title={t('voice.title')} onClose={close}>
+      <BottomSheet
+        visible={open}
+        title={t(typed ? 'voice.title_typed' : 'voice.title')}
+        onClose={close}
+      >
         {open ? (
           <VoicePanel
+            typed={typed}
             speech={speech}
             listenIn={listenIn}
             onListen={listen}
@@ -131,6 +143,8 @@ export function VoiceAssistant({ block = false, onTypeInstead }: VoiceAssistantP
 }
 
 interface VoicePanelProps {
+  /** Ask in writing (no recognizer): a question field instead of listening. */
+  typed: boolean;
   speech: ReturnType<typeof useSpeech>;
   listenIn: Language;
   onListen: (language?: Language) => void;
@@ -138,7 +152,14 @@ interface VoicePanelProps {
   onTypeInstead: () => void;
 }
 
-function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: VoicePanelProps) {
+function VoicePanel({
+  typed,
+  speech,
+  listenIn,
+  onListen,
+  onClose,
+  onTypeInstead,
+}: VoicePanelProps) {
   const { t, i18n } = useTranslation();
   const language: Language = i18n.language === 'ar' ? 'ar' : 'en';
   const { assist } = useSettings();
@@ -149,6 +170,8 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
   // Every professor (the Search tab's list), to match names against.
   const directory = useProfessorSearch({ query: '' }, language, true);
   const [picked, setPicked] = useState<ProfessorSummary | null>(null);
+  // The typed question, kept when the student goes back to change it.
+  const [question, setQuestion] = useState('');
   const { state } = speech;
 
   const result = useMemo(
@@ -172,10 +195,17 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
         : voiceNextMove(professor, assist.tips)
       : 'open';
 
-  // A new attempt forgets the professor chosen from the last one (the panel opens with none).
+  // A new attempt forgets the professor chosen from the last one (the panel opens with none);
+  // typed, it goes back to the question field.
   const listen = (language?: Language) => {
     setPicked(null);
-    onListen(language);
+    if (typed) speech.reset();
+    else onListen(language);
+  };
+  const ask = () => {
+    if (!question.trim()) return;
+    setPicked(null);
+    speech.ask(question);
   };
 
   // Say the answer to "Is … in?" aloud, in the interface language.
@@ -241,10 +271,20 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
   );
 
   const retry = (
-    <Button variant="secondary" label={t('voice.try_again')} onPress={() => listen()} />
+    <Button
+      variant="secondary"
+      label={t(typed ? 'voice.change_question' : 'voice.try_again')}
+      onPress={() => listen()}
+    />
   );
-  const typeInstead = (
+  // Typed already: no "Type instead".
+  const typeInstead = typed ? null : (
     <Button variant="quiet" label={t('voice.type_instead')} onPress={onTypeInstead} />
+  );
+  const heardCaption = (
+    <Text variant="caption" color="muted">
+      {t(typed ? 'voice.asked' : 'voice.heard', { text: heard })}
+    </Text>
   );
 
   let body: React.ReactNode;
@@ -268,6 +308,24 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
         </View>
       </>
     );
+  } else if (state.phase === 'idle' && typed) {
+    body = (
+      <>
+        <TextField
+          label={t('voice.question')}
+          helper={t('voice.question_helper')}
+          placeholder={t('voice.question_placeholder')}
+          value={question}
+          onChangeText={setQuestion}
+          onSubmitEditing={ask}
+          returnKeyType="search"
+          autoFocus
+        />
+        <View style={styles.row}>
+          <Button label={t('voice.ask')} disabled={!question.trim()} onPress={ask} />
+        </View>
+      </>
+    );
   } else if (state.phase === 'idle') {
     body = (
       <>
@@ -280,9 +338,7 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
   } else if (professor && answer) {
     body = (
       <>
-        <Text variant="caption" color="muted">
-          {t('voice.heard', { text: heard })}
-        </Text>
+        {heardCaption}
         <View style={styles.answer} accessible accessibilityLiveRegion="polite">
           <Door status={answer.door} size={40} />
           <View style={styles.grow}>
@@ -330,9 +386,7 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
   } else if (result.kind === 'choose') {
     body = (
       <>
-        <Text variant="caption" color="muted">
-          {t('voice.heard', { text: heard })}
-        </Text>
+        {heardCaption}
         <Text variant="title" role="heading">
           {t('voice.which')}
         </Text>
@@ -353,8 +407,10 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
   } else {
     body = (
       <>
-        <Text accessibilityLiveRegion="polite">{t('voice.not_understood', { text: heard })}</Text>
-        <Text color="muted">{t('voice.example')}</Text>
+        <Text accessibilityLiveRegion="polite">
+          {t(typed ? 'voice.not_understood_typed' : 'voice.not_understood', { text: heard })}
+        </Text>
+        <Text color="muted">{t(typed ? 'voice.question_helper' : 'voice.example')}</Text>
         <View style={styles.row}>
           {retry}
           {typeInstead}
@@ -365,7 +421,7 @@ function VoicePanel({ speech, listenIn, onListen, onClose, onTypeInstead }: Voic
 
   return (
     <View style={styles.panel}>
-      {languageChips}
+      {typed ? null : languageChips}
       {body}
     </View>
   );
